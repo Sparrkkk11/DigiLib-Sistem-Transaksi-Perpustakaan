@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import { UserPlus, X } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
@@ -24,7 +25,7 @@ const DataAnggota = () => {
     const fetchMembers = async () => {
         setIsLoading(true);
         try {
-            const response = await fetch("http://localhost:5000/api/users", {
+            const response = await apiFetch("http://localhost:5000/api/users", {
                 headers: { "Authorization": `Bearer ${token}` }
             });
             const data = await response.json();
@@ -50,7 +51,7 @@ const DataAnggota = () => {
         const method = isEditMode ? "PUT" : "POST";
 
         try {
-            const response = await fetch(url, {
+            const response = await apiFetch(url, {
                 method: method,
                 headers: {
                     "Content-Type": "application/json",
@@ -76,7 +77,7 @@ const DataAnggota = () => {
     const handleDelete = async (id) => {
         if (!window.confirm("Hapus anggota ini secara permanen?")) return;
         try {
-            const response = await fetch(`http://localhost:5000/api/users/${id}`, {
+            const response = await apiFetch(`http://localhost:5000/api/users/${id}`, {
                 method: "DELETE",
                 headers: { "Authorization": `Bearer ${token}` }
             });

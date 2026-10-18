@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'react-hot-toast';
-import { useSocket } from '../../context/SocketContext';
+import { useSocket } from '../../../context/SocketContext';
 import { Book, LayoutDashboard, NotebookPen, Scale, Users, LogOut } from 'lucide-react';
-import LogoPutih from "../../assets/LogoPutih.png"
+import LogoPutih from "../../../assets/LogoPutih.png"
 
 const AdminNavbar = () => {
     const navigate = useNavigate();

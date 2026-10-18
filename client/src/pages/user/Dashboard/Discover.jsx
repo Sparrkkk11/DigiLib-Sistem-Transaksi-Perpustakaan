@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -21,7 +22,7 @@ const Discover = () => {
         const fetchBooks = async () => {
             const token = localStorage.getItem('user_token');
             try {
-                const response = await fetch("http://localhost:5000/api/books", {
+                const response = await apiFetch("http://localhost:5000/api/books", {
                     headers: { "Authorization": `Bearer ${token}` }
                 });
                 const data = await response.json();

@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { useSocket } from '../../../context/SocketContext';
 import { useSearchParams } from 'react-router-dom';
@@ -18,9 +19,9 @@ const Request = () => {
     const fetchRequests = async () => {
         try {
             const [bookRes, passRes, regRes] = await Promise.all([
-                fetch("http://localhost:5000/api/transactions/pending", { headers: { "Authorization": `Bearer ${token}` } }),
-                fetch("http://localhost:5000/api/users/requests/password", { headers: { "Authorization": `Bearer ${token}` } }),
-                fetch("http://localhost:5000/api/users/requests/register", { headers: { "Authorization": `Bearer ${token}` } })
+                apiFetch("http://localhost:5000/api/transactions/pending", { headers: { "Authorization": `Bearer ${token}` } }),
+                apiFetch("http://localhost:5000/api/users/requests/password", { headers: { "Authorization": `Bearer ${token}` } }),
+                apiFetch("http://localhost:5000/api/users/requests/register", { headers: { "Authorization": `Bearer ${token}` } })
             ]);
             
             if (bookRes.ok) setBookRequests(await bookRes.json());
@@ -46,7 +47,7 @@ const Request = () => {
 
     const handleBookAction = async (id, action) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/transactions/${id}/action`, {
+            const response = await apiFetch(`http://localhost:5000/api/transactions/${id}/action`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
                 body: JSON.stringify({ action })
@@ -67,7 +68,7 @@ const Request = () => {
 
     const handlePassAction = async (id, action) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/users/${id}/reset-action`, {
+            const response = await apiFetch(`http://localhost:5000/api/users/${id}/reset-action`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
                 body: JSON.stringify({ action })
@@ -87,7 +88,7 @@ const Request = () => {
 
     const handleRegisterAction = async (id, action) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/users/${id}/register-action`, {
+            const response = await apiFetch(`http://localhost:5000/api/users/${id}/register-action`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
                 body: JSON.stringify({ action })

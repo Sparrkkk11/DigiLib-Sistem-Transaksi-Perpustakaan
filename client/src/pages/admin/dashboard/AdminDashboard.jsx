@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { useSocket } from '../../../context/SocketContext';
 import { LibraryBig, Users, BookOpen, Bell, ClockFading } from 'lucide-react';
@@ -17,7 +18,7 @@ const AdminDashboard = () => {
 
     const fetchDashboardData = async () => {
         try {
-            const response = await fetch("http://localhost:5000/api/dashboard/stats", {
+            const response = await apiFetch("http://localhost:5000/api/dashboard/stats", {
                 headers: { "Authorization": `Bearer ${token}` }
             });
             const result = await response.json();

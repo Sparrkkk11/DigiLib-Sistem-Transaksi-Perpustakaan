@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -25,11 +26,11 @@ const BookDetail = () => {
     useEffect(() => {
         const fetchBookDetailAndFavoriteStatus = async () => {
             try {
-                const bookRes = await fetch(`http://localhost:5000/api/books/${id}`, { headers: { "Authorization": `Bearer ${token}` }});
+                const bookRes = await apiFetch(`http://localhost:5000/api/books/${id}`, { headers: { "Authorization": `Bearer ${token}` }});
                 if (bookRes.ok) setBook(await bookRes.json());
                 else { navigate('/user/discover'); return; }
 
-                const favRes = await fetch(`http://localhost:5000/api/favorites/check/${id}`, { headers: { "Authorization": `Bearer ${token}` }});
+                const favRes = await apiFetch(`http://localhost:5000/api/favorites/check/${id}`, { headers: { "Authorization": `Bearer ${token}` }});
                 if (favRes.ok) setIsFavorited((await favRes.json()).isFavorited);
             } catch (error) { 
                 console.error("Gagal mengambil data:", error); 
@@ -58,7 +59,7 @@ const BookDetail = () => {
     const handleToggleFavorite = async () => {
         setIsFavLoading(true);
         try {
-            const response = await fetch("http://localhost:5000/api/favorites/toggle", {
+            const response = await apiFetch("http://localhost:5000/api/favorites/toggle", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -88,7 +89,7 @@ const BookDetail = () => {
         setIsSubmitting(true);
 
         try {
-            const response = await fetch("http://localhost:5000/api/my-transactions/borrow", {
+            const response = await apiFetch("http://localhost:5000/api/my-transactions/borrow", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
                 body: JSON.stringify({ bookId: id, days: borrowDays })

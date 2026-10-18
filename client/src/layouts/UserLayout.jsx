@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import UserNavbar from '../components/layout/UserNavbar';
+import UserNavbar from '../components/fragments/UserNavbar';
 
 const UserLayout = () => {
     return (

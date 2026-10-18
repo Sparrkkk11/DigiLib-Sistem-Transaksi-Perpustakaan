@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import { Plus, Star, X } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
@@ -28,7 +29,7 @@ const DataBuku = () => {
     const fetchBooks = async () => {
         setIsLoading(true);
         try {
-            const response = await fetch("http://localhost:5000/api/books", { headers: { "Authorization": `Bearer ${token}` }});
+            const response = await apiFetch("http://localhost:5000/api/books", { headers: { "Authorization": `Bearer ${token}` }});
             if (response.ok) setBooks(await response.json());
         } catch (error) { 
             console.error("Error:", error); 
@@ -40,7 +41,7 @@ const DataBuku = () => {
 
     const fetchGenres = async () => {
         try {
-            const response = await fetch("http://localhost:5000/api/genres", { headers: { "Authorization": `Bearer ${token}` }});
+            const response = await apiFetch("http://localhost:5000/api/genres", { headers: { "Authorization": `Bearer ${token}` }});
             if (response.ok) setGenres(await response.json());
         } catch (error) { 
             console.error("Error:", error); 
@@ -52,7 +53,7 @@ const DataBuku = () => {
 
     const handleToggleRecommend = async (id) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/books/${id}/recommend`, {
+            const response = await apiFetch(`http://localhost:5000/api/books/${id}/recommend`, {
                 method: "PUT",
                 headers: { "Authorization": `Bearer ${token}` }
             });
@@ -97,7 +98,7 @@ const DataBuku = () => {
         const url = isEditMode ? `http://localhost:5000/api/books/${editId}` : "http://localhost:5000/api/books";
         
         try {
-            const response = await fetch(url, {
+            const response = await apiFetch(url, {
                 method: isEditMode ? "PUT" : "POST",
                 headers: { "Authorization": `Bearer ${token}` },
                 body: formDataToSend 
@@ -120,7 +121,7 @@ const DataBuku = () => {
     const handleDelete = async (id) => {
         if (!window.confirm("Yakin ingin menghapus buku ini?")) return;
         try {
-            const response = await fetch(`http://localhost:5000/api/books/${id}`, {
+            const response = await apiFetch(`http://localhost:5000/api/books/${id}`, {
                 method: "DELETE",
                 headers: { "Authorization": `Bearer ${token}` }
             });

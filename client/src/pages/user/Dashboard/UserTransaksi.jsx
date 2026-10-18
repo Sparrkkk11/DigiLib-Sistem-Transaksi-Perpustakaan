@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useSocket } from '../../../context/SocketContext';
@@ -18,7 +19,7 @@ const UserTransaksi = () => {
 
     const fetchTransactions = async () => {
         try {
-            const response = await fetch("http://localhost:5000/api/my-transactions/me", {
+            const response = await apiFetch("http://localhost:5000/api/my-transactions/me", {
                 headers: { "Authorization": `Bearer ${token}` }
             });
             if (response.ok) setTransactions(await response.json());
@@ -66,7 +67,7 @@ const UserTransaksi = () => {
     const requestReturnBook = async (id) => {
         
         try {
-            const response = await fetch(`http://localhost:5000/api/my-transactions/${id}/return`, {
+            const response = await apiFetch(`http://localhost:5000/api/my-transactions/${id}/return`, {
                 method: "PUT",
                 headers: { "Authorization": `Bearer ${token}` }
             });

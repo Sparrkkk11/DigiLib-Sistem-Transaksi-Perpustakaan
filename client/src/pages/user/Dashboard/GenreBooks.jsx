@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -15,7 +16,7 @@ const GenreBooks = () => {
         const fetchBooksByGenre = async () => {
             const token = localStorage.getItem('user_token');
             try {
-                const response = await fetch(`http://localhost:5000/api/genres/${id}/books`, {
+                const response = await apiFetch(`http://localhost:5000/api/genres/${id}/books`, {
                     headers: { "Authorization": `Bearer ${token}` }
                 });
                 if (response.ok) {

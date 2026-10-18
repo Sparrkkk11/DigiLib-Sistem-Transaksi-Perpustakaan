@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -14,7 +15,7 @@ const Favorit = () => {
         const fetchFavorites = async () => {
             const token = localStorage.getItem('user_token');
             try {
-                const response = await fetch("http://localhost:5000/api/favorites/me", {
+                const response = await apiFetch("http://localhost:5000/api/favorites/me", {
                     headers: { "Authorization": `Bearer ${token}` }
                 });
                 

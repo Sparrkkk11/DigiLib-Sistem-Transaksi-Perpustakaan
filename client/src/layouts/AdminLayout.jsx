@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import AdminNavbar from '../components/layout/AdminNavbar';
+import AdminNavbar from '../components/fragments/admin/AdminNavbar';
 
 const AdminLayout = () => {
     return (

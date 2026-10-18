@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../services/apiFetch.js";
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
@@ -12,7 +13,7 @@ const DataTransaksi = () => {
         const fetchTransactions = async () => {
             const token = localStorage.getItem('admin_token');
             try {
-                const response = await fetch("http://localhost:5000/api/transactions", {
+                const response = await apiFetch("http://localhost:5000/api/transactions", {
                     headers: { "Authorization": `Bearer ${token}` }
                 });
                 if (response.ok) setTransactions(await response.json());

@@ -1,6 +1,9 @@
 import { Routes, Route } from "react-router-dom";
 
 import Home from '../pages/public/Home';
+import NotFound from "../pages/public/NotFound";
+import ServerError from "../pages/public/ServerError";
+import PublicLayout from "../layouts/PublicLayout";
 import LoginUser from "../pages/auth/LoginUser";
 import LoginAdmin from "../pages/auth/LoginAdmin";
 import AdminDashboard from "../pages/admin/dashboard/AdminDashboard";
@@ -16,24 +19,27 @@ import Request from "../pages/admin/request/Request";
 import DataTransaksi from "../pages/admin/transactions/DataTransaksi";
 import UserTransaksi from "../pages/user/Dashboard/UserTransaksi";
 import RegisterUser from "../pages/auth/RegisterUser";
-import WaitingApproval from "../pages/auth/WaitingApproval";
+import Waiting from "../pages/auth/Waiting";
 import ForgotPassword from "../pages/auth/ForgotPassword";
-import WaitingReset from "../pages/auth/WaitingReset";
 import GenreBooks from "../pages/user/Dashboard/GenreBooks";
 import ProtectedRoute from "./ProtectedRoute";
 
 const AppRoutes = () => {
     return (
         <Routes>
-            <Route path="/" element={<Home />} />
+            <Route element={<PublicLayout />}>
+                <Route index element={<Home />} />
+                <Route path="/server-error" element={<ServerError />} />
+                <Route path="*" element={<NotFound />} />
+            </Route>
 
             {/* auth */}
             <Route path="/login-user" element={<LoginUser />} />
             <Route path="/login-admin" element={<LoginAdmin />} />
             <Route path="/register-user" element={<RegisterUser />} />
-            <Route path="/waiting-approval/:identifier" element={<WaitingApproval />} />
+            <Route path="/waiting-approval/:identifier" element={<Waiting type="approval" />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/waiting-reset/:identifier" element={<WaitingReset />} />
+            <Route path="/waiting-reset/:identifier" element={<Waiting type="reset" />} />
 
             <Route path="/admin" element={<ProtectedRoute roleRequired="ADMIN"><AdminLayout /></ProtectedRoute>}>
                 <Route path="dashboard" element={<AdminDashboard />} /> 
