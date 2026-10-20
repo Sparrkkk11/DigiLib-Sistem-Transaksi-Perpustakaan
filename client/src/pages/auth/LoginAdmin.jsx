@@ -1,16 +1,15 @@
-import React from "react";
 import Administration from "../../assets/administration.jpg"
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import FormLogin from "../../components/fragments/auth/FormLogin";
-import AuthLayout from "../../layouts/AuthLayout";
+import LoginLayout from "../../layouts/LoginLayout";
 
 const LoginAdmin = () => {
     useDocumentTitle("Masuk Admin");
 
     return (
-        <AuthLayout imageSrc={Administration} imagePosition="left">
+        <LoginLayout imageSrc={Administration} type="admin">
             <FormLogin type="admin" />
-        </AuthLayout>
+        </LoginLayout>
     );
 }
 

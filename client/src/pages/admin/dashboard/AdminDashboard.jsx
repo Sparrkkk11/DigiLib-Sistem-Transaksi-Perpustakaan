@@ -1,108 +1,86 @@
-import { apiFetch } from "../../../services/apiFetch.js";
-import React, { useState, useEffect } from 'react';
+import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Book, Users, BookOpen, Bell, Clock, LoaderCircle } from 'lucide-react';
 import { useSocket } from '../../../context/SocketContext';
-import { LibraryBig, Users, BookOpen, Bell, ClockFading } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
+import useAdminCollection from '../../../hooks/useAdminCollection';
+import { AdminButton, AdminPageHeader } from '../../../components/fragments/admin/AdminUI';
+import { pageClass } from '../../../components/fragments/admin/adminStyles';
+
+const statCards = [
+    { key: 'totalBooks', title: 'Total koleksi', icon: Book },
+    { key: 'totalMembers', title: 'Anggota aktif', icon: Users },
+    { key: 'activeLoans', title: 'Buku dipinjam', icon: BookOpen },
+    { key: 'totalPending', title: 'Antrean request', icon: Bell, featured: true },
+];
+const activityStyles = {
+    BORROWED: { verb: 'meminjam', label: 'DIPINJAM', color: 'bg-[#e3ede6] text-[#1f5a3d]' },
+    RETURNED: { verb: 'mengembalikan', label: 'DIKEMBALIKAN', color: 'bg-[#e8eef3] text-[#2e4a5f]' },
+    PENDING_BORROW: { verb: 'mengajukan', label: 'PENGAJUAN', color: 'bg-[#f8ebc8] text-[#6b4700]' },
+    PENDING_RETURN: { verb: 'mengajukan pengembalian', label: 'PENGAJUAN', color: 'bg-[#f8ebc8] text-[#6b4700]' },
+    REJECTED: { verb: 'mendapat penolakan pengajuan', label: 'DITOLAK', color: 'bg-[#fbe3dc] text-[#8a1f11]' },
+};
+const formatDate = date => date ? new Date(date).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 
 const AdminDashboard = () => {
-    useDocumentTitle("Dashboard");
-
-    const [data, setData] = useState({
-        stats: { totalBooks: 0, totalMembers: 0, activeLoans: 0, totalPending: 0 },
-        recentActivities: []
-    });
-    const [isLoading, setIsLoading] = useState(true);
+    useDocumentTitle('Dashboard');
+    const { data, loading, error, refresh } = useAdminCollection('/dashboard/stats');
     const socket = useSocket();
-    const token = localStorage.getItem('admin_token');
-
-    const fetchDashboardData = async () => {
-        try {
-            const response = await apiFetch("http://localhost:5000/api/dashboard/stats", {
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            const result = await response.json();
-            if (response.ok) {
-                setData(result);
-            }
-        } catch (error) {
-            console.error("Gagal memuat dashboard:", error);
-            toast.error("Gagal memuat data dashboard");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchDashboardData();
-    }, []);
+    const stats = data.stats || {};
+    const activities = data.recentActivities || [];
 
     useEffect(() => {
         if (!socket) return;
-        socket.on("new_request", () => {
-            fetchDashboardData();
-        });
-        return () => socket.off("new_request");
-    }, [socket]);
-
-    const statsCards = [
-        { title: "Total Koleksi", value: data.stats.totalBooks, icon: <LibraryBig />, color: "bg-blue-50 text-blue-600" },
-        { title: "Anggota Aktif", value: data.stats.totalMembers, icon: <Users />, color: "bg-green-50 text-green-600" },
-        { title: "Buku Dipinjam", value: data.stats.activeLoans, icon: <BookOpen />, color: "bg-purple-50 text-purple-600" },
-        { title: "Antrean Request", value: data.stats.totalPending, icon: <Bell />, color: "bg-red-50 text-red-600" },
-    ];
-
-    if (isLoading) return <div className="p-8 text-center text-gray-500">Memuat statistik...</div>;
+        socket.on('new_request', refresh);
+        return () => socket.off('new_request', refresh);
+    }, [socket, refresh]);
 
     return (
-        <div className="p-8">
-            <h1 className="text-2xl font-bold text-gray-800 mb-8">Ringkasan Perpustakaan</h1>
-            
-            {/* STATS GRID */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-                {statsCards.map((card, index) => (
-                    <div key={index} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                        <div className={`w-12 h-12 ${card.color} rounded-xl flex items-center justify-center text-2xl mb-4`}>
-                            {card.icon}
+        <div className={`${pageClass} lg:gap-9`}>
+            <AdminPageHeader title="Ringkasan perpustakaan" description="Pantau koleksi, anggota, dan peminjaman dalam satu tampilan." />
+            {error && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#f4cec3] bg-[#fbe9e7] px-5 py-4 text-sm text-[#8a1f11]">
+                    <p>{error}</p><AdminButton variant="secondary" compact onClick={refresh}>Coba lagi</AdminButton>
+                </div>
+            )}
+            <section aria-label="Statistik" aria-busy={loading} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {statCards.map(card => {
+                    const Icon = card.icon;
+                    return (
+                        <div key={card.key} className={`flex min-w-0 flex-col gap-5 rounded-3xl border p-6 ${card.featured ? 'border-[#14382a] bg-[#14382a] text-white' : 'border-[#e4e1d6] bg-white'}`}>
+                            <span className={`inline-flex size-11 items-center justify-center rounded-[14px] ${card.featured ? 'bg-[#f3d58b] text-[#14231b]' : 'bg-[#e3ede6] text-[#1f5a3d]'}`}><Icon size={22} aria-hidden="true" /></span>
+                            <div className="flex flex-col gap-1"><span className={`text-sm font-semibold ${card.featured ? 'text-[#cfe0d5]' : 'text-[#3d4b43]'}`}>{card.title}</span><strong className="font-display text-5xl leading-none font-normal">{loading || stats[card.key] == null ? '—' : Number(stats[card.key]).toLocaleString('id-ID')}</strong></div>
                         </div>
-                        <p className="text-gray-500 text-sm font-medium">{card.title}</p>
-                        <h3 className="text-3xl font-bold text-gray-800 mt-1">{card.value}</h3>
-                    </div>
-                ))}
-            </div>
-
-            {/* RECENT ACTIVITY */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div className="p-6 border-b border-gray-50">
-                    <h2 className="text-lg font-bold text-gray-800">Aktivitas Terbaru</h2>
+                    );
+                })}
+            </section>
+            <section aria-labelledby="activity-title" className="overflow-hidden rounded-3xl border border-[#e4e1d6] bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efece2] px-6 py-6 sm:px-7">
+                    <h2 id="activity-title" className="m-0 text-xl font-extrabold">Aktivitas terbaru</h2>
+                    <Link to="/admin/transaksi" className="rounded text-sm font-bold text-[#1f5a3d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">Lihat semua transaksi</Link>
                 </div>
-                <div className="p-6">
-                    <div className="space-y-6">
-                        {data.recentActivities.length === 0 ? (
-                            <p className="text-gray-500 text-sm italic">Belum ada aktivitas terbaru.</p>
-                        ) : (
-                            data.recentActivities.map((activity) => (
-                                <div key={activity.id} className="flex items-center gap-4">
-                                    <div className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center text-sm">
-                                        <ClockFading />
+                {loading ? (
+                    <p role="status" className="flex items-center justify-center gap-2 px-7 py-12 text-sm text-[#55645b]"><LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />Memuat aktivitas...</p>
+                ) : activities.length === 0 ? (
+                    <p className="px-7 py-12 text-center text-sm text-[#55645b]">{error ? 'Aktivitas belum dapat dimuat.' : 'Belum ada aktivitas terbaru.'}</p>
+                ) : (
+                    <ul className="m-0 list-none divide-y divide-[#f3f0e6] p-0">
+                        {activities.map(activity => {
+                            const meta = activityStyles[activity.status] || { verb: 'mengajukan', label: activity.status || 'PENGAJUAN', color: 'bg-[#f8ebc8] text-[#6b4700]' };
+                            return (
+                                <li key={activity.id} className="flex flex-wrap items-center gap-4 px-6 py-4.5 sm:px-7">
+                                    <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full ${meta.color}`}><Clock size={20} aria-hidden="true" /></span>
+                                    <div className="flex min-w-0 flex-1 basis-55 flex-col gap-1">
+                                        <p className="m-0 text-[15px] leading-[1.5] wrap-anywhere"><strong className="font-extrabold">{activity.user?.name || 'Anggota dihapus'}</strong> {meta.verb} buku <em>"{activity.book?.title || 'Buku dihapus'}"</em></p>
+                                        <time dateTime={activity.updatedAt || undefined} className="text-[13px] text-[#55645b]">{formatDate(activity.updatedAt)}</time>
                                     </div>
-                                    <div>
-                                        <p className="text-sm text-gray-800">
-                                            <span className="font-bold">{activity.user.name}</span> {
-                                                activity.status === 'BORROWED' ? 'meminjam' : 
-                                                activity.status === 'RETURNED' ? 'mengembalikan' : 'mengajukan'
-                                            } buku <span className="font-semibold italic">"{activity.book?.title || <em className="text-gray-400">{"Buku Dihapus"}</em>}"</span>
-                                        </p>
-                                        <p className="text-[10px] text-gray-400 mt-0.5">
-                                            {new Date(activity.updatedAt).toLocaleString('id-ID')}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </div>
-            </div>
+                                    <span className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${meta.color}`}>{meta.label}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </section>
         </div>
     );
 };

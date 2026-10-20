@@ -1,16 +1,15 @@
-import React from 'react';
-import Reading from "../../assets/reading.jpeg";
+import Reading from "../../assets/login-reading.jpg";
 import useDocumentTitle from '../../hooks/useDocumentTitle';
-import AuthLayout from '../../layouts/AuthLayout';
+import LoginLayout from '../../layouts/LoginLayout';
 import FormRegister from '../../components/fragments/auth/FormRegister';
 
 const RegisterUser = () => {
-    useDocumentTitle("Daftar");
+    useDocumentTitle("Daftar Anggota");
 
     return (
-        <AuthLayout imageSrc={Reading} imagePosition="right">
+        <LoginLayout imageSrc={Reading} type="user" backTo="/login-user" backLabel="Kembali ke halaman masuk" imageQuote={<>Bergabung dan mulai<br />menjelajahi ribuan koleksi buku.</>}>
             <FormRegister />
-        </AuthLayout>
+        </LoginLayout>
     )
 };
 

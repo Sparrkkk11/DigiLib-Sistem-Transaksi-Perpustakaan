@@ -1,13 +1,13 @@
 import { apiFetch } from "../../services/apiFetch.js";
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useSocket } from '../../context/SocketContext';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
-import AuthLayout from '../../layouts/AuthLayout';
 import StatusCard from '../../components/fragments/auth/StatusCard';
+import LogoHijau from '../../assets/logoHijau.png';
 
 const Waiting = ({ type }) => {
-    useDocumentTitle(type === "approval" ? "Tunggu Persetujuan" : "Tunggu Reset Password");
+    useDocumentTitle(type === "approval" ? "Tunggu Persetujuan" : "Reset Kata Sandi");
 
     const { identifier } = useParams();
     const socket = useSocket();
@@ -45,9 +45,16 @@ const Waiting = ({ type }) => {
     }, [socket, identifier, status, type]);
 
     return (
-        <AuthLayout imagePosition="none" backTo={type === "approval" ? "/register-user" : "/login-user"}>
-            <StatusCard type={type} status={status} />
-        </AuthLayout>
+            <div className="flex min-h-svh flex-col bg-[#F6F4EE] font-jakarta text-[#14231b]">
+                <header className="flex w-full items-center px-6 py-6 sm:px-12">
+                    <Link to="/" aria-label="DigiLib SMEKDA, kembali ke beranda" className="rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">
+                        <img src={LogoHijau} alt="DigiLib SMEKDA" className="h-10 w-auto" />
+                    </Link>
+                </header>
+                <main className="flex flex-1 items-center justify-center px-6 pt-4 pb-16">
+                    <StatusCard type={type} status={status} />
+                </main>
+            </div>
     );
 };
 

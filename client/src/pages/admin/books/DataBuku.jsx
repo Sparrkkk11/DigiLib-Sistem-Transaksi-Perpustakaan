@@ -1,339 +1,109 @@
-import { apiFetch } from "../../../services/apiFetch.js";
-import { Plus, Star, X } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
+import { Plus, Star, Upload, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
+import useAdminCollection from '../../../hooks/useAdminCollection';
+import { adminRequest } from '../../../services/adminService';
+import { AdminButton, AdminField, AdminModal, AdminPageHeader, AdminTable, ConfirmModal, FormError, ModalClose, RowAction, TableMessage } from '../../../components/fragments/admin/AdminUI';
+import { cellClass, inputClass, pageClass, rowClass } from '../../../components/fragments/admin/adminStyles';
+
+const emptyForm = { bookCode: '', title: '', author: '', publisher: '', synopsis: '', stock: 1, genreIds: [] };
+
+const BookCover = ({ book }) => {
+    const [failed, setFailed] = useState(false);
+    const path = book.coverImage;
+    const src = path?.startsWith('http') ? path : path ? `http://localhost:5000/uploads/covers/${path}` : null;
+    return src && !failed ? <img src={src} alt={`Cover ${book.title}`} onError={() => setFailed(true)} className="aspect-3/4 w-full max-w-70 rounded-l-md rounded-r-2xl object-cover shadow-xl" /> : <div className="relative flex aspect-3/4 w-full max-w-70 items-end overflow-hidden rounded-l-md rounded-r-2xl bg-[#1f5a3d] p-6 shadow-xl"><span className="absolute inset-y-0 left-0 w-2.5 bg-black/20" /><span className="font-display text-3xl leading-tight text-[#f6f4ee]">{book.title || 'Cover buku'}</span></div>;
+};
 
 const DataBuku = () => {
-    useDocumentTitle("Data Buku");
-
-    const [books, setBooks] = useState([]);
-    const [genres, setGenres] = useState([]);
-    const [isLoading, setIsLoading] = useState(false);
-    
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isEditMode, setIsEditMode] = useState(false);
-    const [editId, setEditId] = useState(null);
-
-    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-    const [selectedBookDetail, setSelectedBookDetail] = useState(null);
-    
-    // Checkbox isRecommended sudah dihapus dari sini
-    const [formData, setFormData] = useState({
-        bookCode: '', title: '', author: '', publisher: '', synopsis: '', stock: 1, genreIds: []
-    });
+    useDocumentTitle('Data Buku');
+    const { data: books, loading, error: loadError, refresh } = useAdminCollection('/books');
+    const { data: genres, loading: genresLoading, error: genresError, refresh: refreshGenres } = useAdminCollection('/genres');
+    const [modal, setModal] = useState(null);
+    const [selected, setSelected] = useState(null);
+    const [form, setForm] = useState(emptyForm);
     const [coverFile, setCoverFile] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [pinning, setPinning] = useState(null);
+    const [error, setError] = useState('');
+    const fileInput = useRef(null);
+    const isEdit = modal === 'edit';
+    const close = () => { if (!busy) { setModal(null); setError(''); setCoverFile(null); } };
+    const openForm = book => {
+        setSelected(book || null);
+        setForm(book ? { bookCode: book.bookCode, title: book.title, author: book.author, publisher: book.publisher || '', synopsis: book.synopsis || '', stock: book.stock, genreIds: book.genres?.map(genre => genre.id) || [] } : { ...emptyForm, genreIds: [] });
+        setCoverFile(null); setError(''); setModal(book ? 'edit' : 'add');
+    };
+    const open = (mode, book) => { setSelected(book); setError(''); setModal(mode); };
+    const change = ({ target }) => setForm(current => ({ ...current, [target.name]: target.value }));
 
-    const token = localStorage.getItem('admin_token');
-
-    const fetchBooks = async () => {
-        setIsLoading(true);
+    const submit = async event => {
+        event.preventDefault();
+        if (busy) return;
+        setBusy(true); setError('');
+        const payload = new FormData();
+        ['bookCode', 'title', 'author', 'publisher', 'synopsis'].forEach(key => payload.append(key, form[key]));
+        payload.append('stock', Number(form.stock));
+        payload.append('genreIds', JSON.stringify(form.genreIds));
+        if (coverFile) payload.append('coverImage', coverFile);
         try {
-            const response = await apiFetch("http://localhost:5000/api/books", { headers: { "Authorization": `Bearer ${token}` }});
-            if (response.ok) setBooks(await response.json());
-        } catch (error) { 
-            console.error("Error:", error); 
-            toast.error("Gagal mengambil data buku");
-        } finally { 
-            setIsLoading(false); 
-        }
+            await adminRequest(isEdit ? `/books/${selected.id}` : '/books', { method: isEdit ? 'PUT' : 'POST', body: payload });
+            setModal(null); refresh(); toast.success(isEdit ? 'Data buku berhasil diperbarui!' : 'Buku baru berhasil ditambahkan!');
+        } catch (requestError) { setError(requestError.message); }
+        finally { setBusy(false); }
     };
-
-    const fetchGenres = async () => {
-        try {
-            const response = await apiFetch("http://localhost:5000/api/genres", { headers: { "Authorization": `Bearer ${token}` }});
-            if (response.ok) setGenres(await response.json());
-        } catch (error) { 
-            console.error("Error:", error); 
-            toast.error("Gagal mengambil data genre");
-        }
+    const remove = async () => {
+        if (busy) return;
+        setBusy(true); setError('');
+        try { await adminRequest(`/books/${selected.id}`, { method: 'DELETE' }); setModal(null); refresh(); toast.success('Buku berhasil dihapus!'); }
+        catch (requestError) { setError(requestError.message); }
+        finally { setBusy(false); }
     };
-
-    useEffect(() => { fetchBooks(); fetchGenres(); }, []);
-
-    const handleToggleRecommend = async (id) => {
-        try {
-            const response = await apiFetch(`http://localhost:5000/api/books/${id}/recommend`, {
-                method: "PUT",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (response.ok) {
-                fetchBooks();
-                toast.success("Berhasil mengubah status rekomendasi");
-            } else {
-                toast.error("Gagal mengubah rekomendasi");
-            }
-        } catch (error) {
-            console.error("Gagal mengubah rekomendasi:", error);
-            toast.error("Terjadi kesalahan server");
-        }
-    };
-
-    const handleGenreSelect = (e) => {
-        const selectedId = Number(e.target.value);
-        if (!selectedId) return;
-        if (!formData.genreIds.includes(selectedId)) {
-            setFormData({ ...formData, genreIds: [...formData.genreIds, selectedId] });
-        }
-        e.target.value = ""; 
-    };
-
-    const removeGenre = (idToRemove) => {
-        setFormData({ ...formData, genreIds: formData.genreIds.filter(id => id !== idToRemove) });
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        const formDataToSend = new FormData();
-        
-        formDataToSend.append('bookCode', formData.bookCode);
-        formDataToSend.append('title', formData.title);
-        formDataToSend.append('author', formData.author);
-        formDataToSend.append('publisher', formData.publisher);
-        formDataToSend.append('synopsis', formData.synopsis);
-        formDataToSend.append('stock', Number(formData.stock));
-        if (formData.genreIds.length > 0) formDataToSend.append('genreIds', JSON.stringify(formData.genreIds));
-        if (coverFile) formDataToSend.append('coverImage', coverFile);
-
-        const url = isEditMode ? `http://localhost:5000/api/books/${editId}` : "http://localhost:5000/api/books";
-        
-        try {
-            const response = await apiFetch(url, {
-                method: isEditMode ? "PUT" : "POST",
-                headers: { "Authorization": `Bearer ${token}` },
-                body: formDataToSend 
-            });
-
-            if (response.ok) {
-                closeModal();
-                fetchBooks(); 
-                toast.success(isEditMode ? "Data buku berhasil diperbarui!" : "Buku baru berhasil ditambahkan!");
-            } else {
-                const errorData = await response.json();
-                toast.error(errorData.message);
-            }
-        } catch (error) { 
-            console.error("Error:", error); 
-            toast.error("Terjadi kesalahan server");
-        }
-    };
-
-    const handleDelete = async (id) => {
-        if (!window.confirm("Yakin ingin menghapus buku ini?")) return;
-        try {
-            const response = await apiFetch(`http://localhost:5000/api/books/${id}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (response.ok) {
-                fetchBooks();
-                toast.success("Buku berhasil dihapus!");
-            }
-        } catch (error) { toast.error("Gagal menghapus buku"); }
-    };
-
-    const openAddModal = () => {
-        setFormData({ bookCode: '', title: '', author: '', publisher: '', synopsis: '', stock: 1, genreIds: [] });
-        setCoverFile(null);
-        setIsEditMode(false);
-        setIsModalOpen(true);
-    };
-
-    const openEditModal = (book) => {
-        setFormData({
-            bookCode: book.bookCode, title: book.title, author: book.author, 
-            publisher: book.publisher || '', synopsis: book.synopsis || '', stock: book.stock,
-            genreIds: book.genres ? book.genres.map(g => g.id) : []
-        });
-        setCoverFile(null);
-        setEditId(book.id);
-        setIsEditMode(true);
-        setIsModalOpen(true);
-    };
-
-    const closeModal = () => { setIsModalOpen(false); setCoverFile(null); };
-
-    const getImageUrl = (imagePath) => {
-        if (!imagePath) return "https://via.placeholder.com/300x450?text=No+Cover";
-        if (imagePath.startsWith("http")) return imagePath;
-        return `http://localhost:5000/uploads/covers/${imagePath}`;
-    };
-
-    const openDetailModal = (book) => {
-        setSelectedBookDetail(book);
-        setIsDetailModalOpen(true);
+    const toggleRecommend = async book => {
+        if (pinning !== null) return;
+        setPinning(book.id);
+        try { await adminRequest(`/books/${book.id}/recommend`, { method: 'PUT' }); refresh(); toast.success('Status rekomendasi diperbarui'); }
+        catch (requestError) { toast.error(requestError.message); }
+        finally { setPinning(null); }
     };
 
     return (
-        <div className="p-8">
-            <div className="flex justify-between items-center mb-8">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-800">Manajemen Data Buku</h1>
-                    <p className="text-gray-500 text-sm mt-1">Kelola koleksi buku perpustakaan DigiLib</p>
-                </div>
-                <button onClick={openAddModal} className="bg-green-800 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-green-900 flex items-center gap-2">
-                    <Plus />
-                    Tambah Buku
-                </button>
-            </div>
+        <div className={pageClass}>
+            <AdminPageHeader title="Manajemen data buku" description="Kelola koleksi buku perpustakaan DigiLib."><AdminButton onClick={() => openForm()}><Plus size={18} aria-hidden="true" />Tambah buku</AdminButton></AdminPageHeader>
+            <AdminTable label="Data buku" headers={['Pin', 'Kode', 'Judul dan genre', 'Stok', 'Aksi']}>
+                {loading || loadError || books.length === 0 ? <TableMessage columns={5} loading={loading} error={loadError} onRetry={refresh} empty="Belum ada buku dalam koleksi." /> : books.map(book => (
+                    <tr key={book.id} className={rowClass}>
+                        <td className={`${cellClass} text-center`}><button type="button" onClick={() => toggleRecommend(book)} disabled={pinning !== null} aria-pressed={book.isRecommended} aria-label={`${book.isRecommended ? 'Hapus dari' : 'Jadikan'} pilihan editor: ${book.title}`} className={`inline-flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#1f5a3d] disabled:opacity-50 ${book.isRecommended ? 'bg-[#f8ebc8] text-[#b7791f]' : 'text-[#a9a99b] hover:bg-[#f8ebc8]'}`}><Star size={22} strokeWidth={1.8} fill={book.isRecommended ? 'currentColor' : 'none'} aria-hidden="true" /></button></td>
+                        <td className={`${cellClass} font-bold`}>{book.bookCode}</td>
+                        <td className={cellClass}><button type="button" onClick={() => open('detail', book)} className="cursor-pointer text-left text-[15px] font-extrabold hover:text-[#1f5a3d] focus-visible:outline-2 focus-visible:outline-[#1f5a3d]">{book.title}</button><div className="mt-1.5 flex flex-wrap gap-1.5">{book.genres?.map(genre => <span key={genre.id} className="rounded-full bg-[#e3ede6] px-2.5 py-0.5 text-[11px] font-bold text-[#1f5a3d]">{genre.name}</span>)}</div></td>
+                        <td className={`${cellClass} text-[15px] font-extrabold`}>{book.stock}</td>
+                        <td className={`${cellClass} text-right whitespace-nowrap`}><RowAction onClick={() => open('detail', book)}>Detail</RowAction><RowAction tone="blue" onClick={() => openForm(book)}>Edit</RowAction><RowAction tone="red" onClick={() => open('delete', book)}>Hapus</RowAction></td>
+                    </tr>
+                ))}
+            </AdminTable>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                                <th className="px-6 py-4 font-medium w-16 text-center">Pin</th>
-                                <th className="px-6 py-4 font-medium">Kode</th>
-                                <th className="px-6 py-4 font-medium">Judul & Genre</th>
-                                <th className="px-6 py-4 font-medium">Stok</th>
-                                <th className="px-6 py-4 font-medium text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                            {books.map((book) => (
-                                <tr key={book.id} className="hover:bg-gray-50/50">
-                                    {/* --- KOLOM TOMBOL PIN (REKOMENDASI) --- */}
-                                    <td className="px-6 py-4 text-center">
-                                        <button 
-                                            onClick={() => handleToggleRecommend(book.id)}
-                                            title={book.isRecommended ? "Hapus dari Pilihan Editor" : "Jadikan Pilihan Editor"}
-                                            className={`p-2 rounded-full transition transform hover:scale-110 ${book.isRecommended ? 'text-yellow-400 bg-yellow-50 hover:bg-yellow-100' : 'text-gray-300 hover:text-yellow-400 hover:bg-gray-100'}`}
-                                        >
-                                            <Star size={24} className={book.isRecommended ? "fill-current" : ""} />
-                                        </button>
-                                    </td>
-                                    <td className="px-6 py-4 text-sm font-semibold">{book.bookCode}</td>
-                                    <td className="px-6 py-4">
-                                        <p onClick={() => openDetailModal(book)} className="font-bold text-gray-800 cursor-pointer hover:text-green-800 transition">{book.title}</p>
-                                        <div className="flex gap-1 mt-1 flex-wrap">
-                                            {book.genres && book.genres.map(g => (
-                                                <span key={g.id} className="text-[10px] bg-green-50 text-green-700 px-2 py-0.5 rounded-full">{g.name}</span>
-                                            ))}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 font-bold">{book.stock}</td>
-                                    <td className="px-6 py-4 text-right space-x-3">
-                                        <button onClick={() => openDetailModal(book)} className="text-green-600 hover:underline text-sm font-semibold">Detail</button>
-                                        <button onClick={() => openEditModal(book)} className="text-blue-600 hover:underline text-sm font-semibold">Edit</button>
-                                        <button onClick={() => handleDelete(book.id)} className="text-red-600 hover:underline text-sm font-semibold">Hapus</button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            {(modal === 'add' || isEdit) && <AdminModal title={isEdit ? 'Edit data buku' : 'Tambah buku baru'} onClose={close} busy={busy}>
+                <form onSubmit={submit} className="flex flex-col gap-3.5">
+                    <FormError message={error} />
+                    <AdminField label="Genre" htmlFor="book-genres">
+                        <select id="book-genres" value="" disabled={busy || genresLoading || Boolean(genresError)} onChange={event => { const id = Number(event.target.value); if (id && !form.genreIds.includes(id)) setForm(current => ({ ...current, genreIds: [...current.genreIds, id] })); }} className={inputClass}><option value="">{genresLoading ? 'Memuat genre...' : '+ Tambah genre'}</option>{genres.filter(genre => !form.genreIds.includes(genre.id)).map(genre => <option key={genre.id} value={genre.id}>{genre.name}</option>)}</select>
+                        {genresError && <div role="alert" className="text-sm text-[#8a1f11]">{genresError} <button type="button" onClick={refreshGenres} className="cursor-pointer font-bold underline">Coba lagi</button></div>}
+                        <div className="flex flex-wrap gap-2">{form.genreIds.map(id => <span key={id} className="inline-flex items-center gap-2 rounded-full bg-[#1f5a3d] py-1.5 pr-2 pl-3.5 text-xs font-bold text-white">{genres.find(genre => genre.id === id)?.name || `Genre ${id}`}<button type="button" aria-label={`Hapus genre ${genres.find(genre => genre.id === id)?.name || id}`} disabled={busy} onClick={() => setForm(current => ({ ...current, genreIds: current.genreIds.filter(value => value !== id) }))} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-white/20 hover:bg-white/35"><X size={14} aria-hidden="true" /></button></span>)}</div>
+                    </AdminField>
+                    <div className="grid gap-3.5 sm:grid-cols-2"><AdminField label="Kode buku" htmlFor="book-code"><input id="book-code" name="bookCode" required value={form.bookCode} onChange={change} disabled={busy || isEdit} placeholder="Misal: AA-001" className={inputClass} /></AdminField><AdminField label="Stok" htmlFor="book-stock"><input id="book-stock" name="stock" type="number" min="1" step="1" required value={form.stock} onChange={change} disabled={busy} className={inputClass} /></AdminField></div>
+                    <AdminField label="Judul buku" htmlFor="book-title"><input id="book-title" name="title" required value={form.title} onChange={change} disabled={busy} placeholder="Misal: Laskar Pelangi" className={inputClass} /></AdminField>
+                    <div className="grid gap-3.5 sm:grid-cols-2"><AdminField label="Penulis" htmlFor="book-author"><input id="book-author" name="author" required value={form.author} onChange={change} disabled={busy} placeholder="Misal: Andrea Hirata" className={inputClass} /></AdminField><AdminField label="Penerbit" htmlFor="book-publisher"><input id="book-publisher" name="publisher" value={form.publisher} onChange={change} disabled={busy} placeholder="Misal: Bentang Pustaka" className={inputClass} /></AdminField></div>
+                    <AdminField label="Cover buku" htmlFor="book-cover"><div className="flex flex-wrap items-center gap-4 rounded-[14px] border-[1.5px] border-dashed border-[#9db8a8] bg-[#f4f8f5] px-4 py-3.5"><span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e3ede6] text-[#1f5a3d]"><Upload size={22} aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="text-sm font-bold wrap-anywhere">{coverFile?.name || (isEdit && selected.coverImage ? 'Ganti gambar cover' : 'Unggah gambar cover')}</p><p className="text-xs text-[#55645b]">JPG, PNG, atau WebP{isEdit && ' · Kosongkan untuk mempertahankan cover'}</p></div><input ref={fileInput} id="book-cover" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event => setCoverFile(event.target.files?.[0] || null)} className="sr-only" tabIndex={-1} /><AdminButton compact onClick={() => fileInput.current.click()} disabled={busy}>Pilih file</AdminButton></div></AdminField>
+                    <AdminField label="Sinopsis" htmlFor="book-synopsis"><textarea id="book-synopsis" name="synopsis" rows={3} value={form.synopsis} onChange={change} disabled={busy} placeholder="Tuliskan ringkasan cerita atau deskripsi singkat mengenai buku ini" className={`${inputClass} h-auto resize-y py-3`} /></AdminField>
+                    <div className="mt-1 flex justify-end gap-3"><AdminButton variant="secondary" onClick={close} disabled={busy}>Batal</AdminButton><AdminButton type="submit" disabled={busy || genresLoading || Boolean(genresError)}>{busy ? 'Menyimpan...' : 'Simpan buku'}</AdminButton></div>
+                </form>
+            </AdminModal>}
 
-            {/* MODAL DETAIL BUKU */}
-            {isDetailModalOpen && selectedBookDetail && (
-                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setIsDetailModalOpen(false)}>
-                    <div className="bg-white rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row" onClick={e => e.stopPropagation()}>
-                        
-                        {/* Kiri: Cover */}
-                        <div className="w-full md:w-2/5 bg-gray-100 shrink-0 flex items-start justify-start p-4">
-                            <img
-                                src={getImageUrl(selectedBookDetail.coverImage)}
-                                alt="Cover"
-                                className="w-full object-contain object-top-left rounded-xl shadow-md"
-                            />
-                        </div>
-
-                        {/* Kanan: Informasi */}
-                        <div className="w-full md:w-3/5 p-8 flex flex-col relative max-h-[80vh] overflow-y-auto">
-                            <button onClick={() => setIsDetailModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-red-500 transition">
-                                <X size={24} />
-                            </button>
-
-                            <p className="text-xs font-bold text-gray-400 tracking-widest uppercase mb-1">{selectedBookDetail.bookCode}</p>
-                            <h2 className="text-3xl font-black text-gray-800 mb-2 leading-tight">{selectedBookDetail.title}</h2>
-                            <p className="text-gray-600 font-medium mb-4">Penulis: <span className="text-green-800">{selectedBookDetail.author}</span></p>
-
-                            <div className="flex flex-wrap gap-2 mb-6">
-                                {selectedBookDetail.genres && selectedBookDetail.genres.map(g => (
-                                    <span key={g.id} className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-semibold">{g.name}</span>
-                                ))}
-                            </div>
-
-                            <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 mb-6 flex justify-between items-center">
-                                <div>
-                                    <p className="text-xs text-gray-500">Penerbit</p>
-                                    <p className="font-bold text-gray-800">{selectedBookDetail.publisher || "-"}</p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-xs text-gray-500">Sisa Stok</p>
-                                    <p className="font-black text-lg text-[#4e8a68]">{selectedBookDetail.stock}</p>
-                                </div>
-                            </div>
-
-                            <div>
-                                <h3 className="font-bold text-gray-800 mb-2">Sinopsis</h3>
-                                <p className="text-gray-600 text-sm leading-relaxed text-justify">
-                                    {selectedBookDetail.synopsis || "Tidak ada sinopsis."}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* MODAL FORM TAMBAH/EDIT */}
-            {isModalOpen && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-                    <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-2xl my-8">
-                        <h2 className="text-xl font-bold mb-4">{isEditMode ? 'Edit Data Buku' : 'Tambah Buku Baru'}</h2>
-                        
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium mb-1">Pilih Genre</label>
-                                <select onChange={handleGenreSelect} className="w-full rounded-full px-3 py-2 outline-none focus:border-green-600 bg-gray-100 cursor-pointer appearance-none">
-                                    <option value="" className="text-gray-500" disabled selected hidden>+ Tambah Genre</option>
-                                    {genres.map((g) => (
-                                        <option key={g.id} value={g.id}>{g.name}</option>
-                                    ))}
-                                </select>
-                                
-                                {formData.genreIds.length > 0 && (
-                                    <div className="flex flex-wrap gap-2 mt-3 p-3 bg-gray-50 rounded-lg border border-gray-100">
-                                        {formData.genreIds.map(id => {
-                                            const genreObj = genres.find(g => g.id === id);
-                                            return genreObj ? (
-                                                <span key={id} className="bg-green-800 text-white px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm">
-                                                    {genreObj.name}
-                                                    <button type="button" onClick={() => removeGenre(id)} className="w-4 h-4 bg-white/20 hover:bg-red-500 rounded-full flex items-center justify-center transition">×</button>
-                                                </span>
-                                            ) : null;
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div><label className="block text-sm font-medium mb-1">Kode Buku</label><input type="text" required placeholder="Misal: AA-001" value={formData.bookCode} onChange={(e) => setFormData({...formData, bookCode: e.target.value})} className="w-full rounded-full px-5 py-3 outline-none bg-gray-100 focus:border-green-600" disabled={isEditMode}/></div>
-                                <div><label className="block text-sm font-medium mb-1">Stok</label><input type="number" required min="1" placeholder="Misal: 10" value={formData.stock} onChange={(e) => setFormData({...formData, stock: e.target.value})} className="w-full rounded-full px-5 py-3 outline-none bg-gray-100 focus:border-green-600"/></div>
-                            </div>
-                            
-                            <div><label className="block text-sm font-medium mb-1">Judul Buku</label><input type="text" required placeholder="Misal: Laskar Pelangi" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} className="w-full rounded-full px-5 py-3 outline-none bg-gray-100 focus:border-green-600"/></div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div><label className="block text-sm font-medium mb-1">Penulis</label><input type="text" required placeholder="Misal: Andrea Hirata" value={formData.author} onChange={(e) => setFormData({...formData, author: e.target.value})} className="w-full rounded-full px-5 py-3 outline-none bg-gray-100 focus:border-green-600"/></div>
-                                <div><label className="block text-sm font-medium mb-1">Penerbit</label><input type="text" placeholder="Misal: Bentang Pustaka" value={formData.publisher} onChange={(e) => setFormData({...formData, publisher: e.target.value})} className="w-full rounded-full px-5 py-3 outline-none bg-gray-100 focus:border-green-600"/></div>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium mb-1">Unggah Cover Buku</label>
-                                <input type="file" accept="image/jpeg, image/png, image/webp" onChange={(e) => setCoverFile(e.target.files[0])} className="w-full rounded-full px-5 py-3 outline-none bg-gray-100 focus:border-green-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-200 file:text-green-700 hover:file:bg-green-300 cursor-pointer"/>
-                            </div>
-
-                            <div><label className="block text-sm font-medium mb-1">Sinopsis</label><textarea rows="3" placeholder="Tuliskan ringkasan cerita atau deskripsi singkat mengenai buku ini..." value={formData.synopsis} onChange={(e) => setFormData({...formData, synopsis: e.target.value})} className="w-full rounded-lg px-5 py-3 outline-none bg-gray-100 focus:border-green-600 resize-none"></textarea></div>
-
-                            <div className="flex justify-end gap-3 mt-6">
-                                <button type="button" onClick={closeModal} className="px-4 py-2 text-gray-500 font-medium hover:bg-gray-100 rounded-lg">Batal</button>
-                                <button type="submit" className="px-6 py-2 bg-green-800 text-white font-medium rounded-lg hover:bg-green-900">Simpan Buku</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            {modal === 'detail' && selected && <AdminModal title={selected.title} onClose={close} size="detail" bare>
+                <div className="flex flex-col md:flex-row"><div className="flex justify-center bg-[#e3ede6] p-8 md:w-2/5"><BookCover key={selected.id} book={selected} /></div><div className="relative flex min-w-0 flex-1 flex-col gap-5 p-6 sm:p-10"><ModalClose onClick={close} className="absolute top-3 right-3" /><div className="flex flex-col gap-2 pr-8"><p className="text-xs font-bold tracking-[0.12em] text-[#55645b]">{selected.bookCode}</p><h3 className="font-display text-[44px] leading-[1.02] font-normal wrap-anywhere">{selected.title}</h3><p className="text-[15px] text-[#3d4b43]">Penulis: <strong className="text-[#1f5a3d]">{selected.author}</strong></p></div><div className="flex flex-wrap gap-2">{selected.genres?.map(genre => <span key={genre.id} className="rounded-full bg-[#e3ede6] px-3.5 py-1 text-xs font-bold text-[#1f5a3d]">{genre.name}</span>)}</div><div className="flex items-center justify-between gap-4 rounded-[18px] border border-[#e4e1d6] bg-[#fbfaf6] px-5 py-4.5"><div><p className="text-xs font-semibold text-[#55645b]">Penerbit</p><strong className="text-[15px]">{selected.publisher || '-'}</strong></div><div className="text-right"><p className="text-xs font-semibold text-[#55645b]">Sisa stok</p><p className="font-display text-[32px] leading-none text-[#1f5a3d]">{selected.stock}</p></div></div><div><h4 className="mb-2 text-[15px] font-extrabold">Sinopsis</h4><p className="text-sm leading-[1.7] whitespace-pre-line text-[#3d4b43]">{selected.synopsis || 'Tidak ada sinopsis.'}</p></div><div className="mt-1 flex flex-wrap gap-3"><AdminButton onClick={() => openForm(selected)}>Edit buku</AdminButton><AdminButton variant="secondary" onClick={close}>Tutup</AdminButton></div></div></div>
+            </AdminModal>}
+            {modal === 'delete' && selected && <ConfirmModal name={selected.title} onClose={close} onConfirm={remove} busy={busy} error={error} />}
         </div>
     );
 };

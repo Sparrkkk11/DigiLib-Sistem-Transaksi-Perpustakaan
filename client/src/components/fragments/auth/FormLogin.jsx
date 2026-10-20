@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Eye, EyeOff } from 'lucide-react';
-import LogoJudul from "../../../assets/LogoJudul.png"
+import { Eye, EyeOff, QrCode, LoaderCircle } from 'lucide-react';
+import LogoHijau from "../../../assets/logoHijau.png";
 import toast from 'react-hot-toast';
 import { loginAdmin, loginUser } from "../../../services/authService";
 import FormQrLogin from "./FormQrLogin";
@@ -64,105 +64,94 @@ const FormLogin = ({type}) => {
         setShowPassword(!showPassword);
     };
 
-    return(
-        <div className="w-full max-w-sm">
-            <div className="mb-8 text-center">
-                <img src={LogoJudul} alt="DigiLab" className="h-20 mx-auto mb-4" />
-                {isAdmin ? (
-                    <h2 className="text-3xl font-extrabold text-gray-800 mb-2">Masuk Admin</h2> 
-                ) : (
-                    <h2 className="text-3xl font-extrabold text-gray-800 mb-2">Masuk User</h2>
-                )}
-                <p className="text-gray-500 text-sm">Senang melihat Anda kembali!</p>
-            </div>
+    const cardName = isAdmin ? "admin" : "anggota";
+    const title = isScannerOpen ? `Scan kartu ${cardName}` : isAdmin ? "Masuk Admin" : "Selamat datang kembali";
+    const subtitle = isScannerOpen
+        ? `Masuk lebih cepat dengan QR code pada kartu ${cardName} Anda.`
+        : isAdmin ? "Masuk untuk mengelola perpustakaan sekolah." : "Masuk untuk menelusuri koleksi dan memantau peminjaman Anda.";
+    const fieldClasses = "h-13 w-full rounded-[14px] border-[1.5px] border-[#cfcbbd] bg-white px-4.5 text-[15px] text-[#14231b] outline-none transition-colors placeholder:text-[#55645b]/70 focus:border-[#1f5a3d] focus:ring-2 focus:ring-[#1f5a3d]/15 disabled:cursor-wait disabled:opacity-60";
 
-            {/* pesan error */}
-            {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm text-center">
-                    {error}
+    return (
+        <div className="flex w-full max-w-100 flex-col gap-5">
+            <div className="flex flex-col gap-3">
+                <img src={LogoHijau} alt="DigiLib SMEKDA" className="h-11 w-auto self-start" />
+                <h1 className="mt-2 mb-0 font-display text-[48px] leading-none font-normal tracking-[-0.01em]">{title}</h1>
+                <div className="h-16 shrink-0">
+                    {error && !isScannerOpen ? (
+                        <div id={`${type}-login-error`} role="alert" className="h-full overflow-y-auto rounded-[14px] bg-[#fbe9e7] px-4 py-3 text-sm leading-5 font-semibold wrap-break-word text-[#8a1f11]">
+                            {error}
+                        </div>
+                    ) : (
+                        <p className="m-0 text-[15px] leading-[1.6] text-[#3d4b43]">{subtitle}</p>
+                    )}
                 </div>
-            )}
+            </div>
 
             {isScannerOpen ? (
                 <FormQrLogin type={type} setIsScannerOpen={setIsScannerOpen} />
             ) : (
-                <form onSubmit={handleLogin} className="w-full max-w-sm space-y-4">
-                    {/* input email/identifier */}
-                    <div>
-                        <input 
-                            type="text" 
-                            placeholder="Email/NIS/NISN/NIP"
-                            className="w-full bg-gray-100 px-5 py-3 rounded-full text-sm outline-none focus:ring-2 focus:ring-green-800 transition"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            required
-                        />
-                    </div>
-
-                    {/* input password */}
-                    <div className="relative w-full"> 
-                        <input 
-                            type={showPassword ? 'text' : 'password'} 
-                            placeholder="Password"
-                            className="w-full bg-gray-100 pl-5 pr-12 py-3 rounded-full text-sm outline-none focus:ring-2 focus:ring-green-800 transition"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                        />
-                        <button
-                            type="button"
-                            onClick={togglePasswordVisibility}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-green-800 transition-colors"
-                        >
-                            {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
-                        </button>
-                    </div>
-
-                    {/* Forgot password */}
-                    {!isAdmin && (
-                        <div className="text-sm text-right pr-2">
-                            <Link to="/forgot-password" className="text-green-800 font-bold hover:underline">Lupa Password?</Link>
+                <div className="flex flex-col gap-5">
+                    <form onSubmit={handleLogin} aria-busy={isLoading} className="flex flex-col gap-4.5">
+                        <div className="flex flex-col gap-2">
+                            <label htmlFor={`${type}-identity`} className="text-sm font-bold">{isAdmin ? "Email / NIP" : "Email / NIS / NISN / NIP"}</label>
+                            <input
+                                id={`${type}-identity`}
+                                name="email"
+                                type="text"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                placeholder={isAdmin ? "Masukkan identitas admin" : "Masukkan identitas Anda"}
+                                className={fieldClasses}
+                                value={email}
+                                onChange={(event) => setEmail(event.target.value)}
+                                aria-invalid={Boolean(error)}
+                                aria-describedby={error ? `${type}-login-error` : undefined}
+                                disabled={isLoading}
+                                required
+                            />
                         </div>
-                    )}
-
-                    {/* login button */}
-                    <div className="flex justify-center">
-                        <button
-                            type="submit"
-                            disabled={isLoading} 
-                            className={`w-full text-white font-bold px-6 py-3 rounded-full shadow-lg transition mt-4 ${isLoading ? 'bg-gray-400' : 'bg-green-800 hover:bg-green-900'}`}
-                        >
-                            {isLoading ? 'Memproses...' : 'Masuk'}
+                        <div className="flex flex-col gap-2">
+                            <div className="flex items-center justify-between gap-2">
+                                <label htmlFor={`${type}-password`} className="text-sm font-bold">Kata sandi</label>
+                                {!isAdmin && <Link to="/forgot-password" className="text-[13px] font-bold text-[#1f5a3d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">Lupa kata sandi?</Link>}
+                            </div>
+                            <div className="relative">
+                                <input
+                                    id={`${type}-password`}
+                                    name="password"
+                                    type={showPassword ? "text" : "password"}
+                                    autoComplete="current-password"
+                                    placeholder="Masukkan kata sandi"
+                                    className={`${fieldClasses} pr-14`}
+                                    value={password}
+                                    onChange={(event) => setPassword(event.target.value)}
+                                    aria-invalid={Boolean(error)}
+                                    aria-describedby={error ? `${type}-login-error` : undefined}
+                                    disabled={isLoading}
+                                    required
+                                />
+                                <button type="button" onClick={togglePasswordVisibility} disabled={isLoading} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showPassword} className="absolute top-1 right-1 inline-flex size-11 cursor-pointer items-center justify-center rounded-xl text-[#3d4b43] hover:text-[#1f5a3d] focus-visible:outline-2 focus-visible:outline-[#1f5a3d] disabled:cursor-wait">
+                                    {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                                </button>
+                            </div>
+                        </div>
+                        <button type="submit" disabled={isLoading} className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-[#1f5a3d] px-6 text-base font-bold text-white transition-colors hover:bg-[#163f2b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d] disabled:cursor-wait disabled:opacity-60">
+                            {isLoading && <LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" />}
+                            {isLoading ? "Memproses..." : "Masuk"}
                         </button>
+                    </form>
+                    <div aria-hidden="true" className="flex items-center gap-4 text-[13px] font-bold text-[#55645b]">
+                        <span className="h-px flex-1 bg-[#d6d3c8]" />ATAU<span className="h-px flex-1 bg-[#d6d3c8]" />
                     </div>
-
-                    <div className="relative flex items-center py-4">
-                        <div className="grow border-t border-gray-200"></div>
-                        <span className="shrink-0 mx-4 text-gray-400 text-sm font-bold">ATAU</span>
-                        <div className="grow border-t border-gray-200"></div>
-                    </div>
-
-                    <button 
-                        type="button" 
-                        onClick={() => setIsScannerOpen(true)}
-                        className="w-full flex items-center justify-center gap-2 bg-white text-[#4e8a68] border-2 border-[#4e8a68] font-bold px-6 py-3 rounded-full shadow-sm hover:bg-green-50 transition"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M14 14h6v6h-6z"/></svg>
-                        Scan Kartu
+                    <button type="button" disabled={isLoading} onClick={() => { setError(""); setIsScannerOpen(true); }} className="inline-flex min-h-13 cursor-pointer items-center justify-center gap-2.5 rounded-full border-[1.5px] border-[#1f5a3d] px-5 py-3 text-base font-bold text-[#1f5a3d] transition-colors hover:bg-[#e3ede6] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d] disabled:cursor-wait disabled:opacity-60">
+                        <QrCode size={20} aria-hidden="true" /> Scan kartu {cardName}
                     </button>
-
-                    {/* register */}
-                    {!isAdmin && (
-                        <div className="flex gap-1.5 text-sm justify-center pt-2">
-                            <p className="text-center text-sm text-gray-500 mt-4">
-                                Belum punya akun? <Link to="/register-user" className="text-green-800 font-bold hover:underline">Daftar</Link>
-                            </p>
-                        </div>
-                    )}
-                </form>
+                    {!isAdmin && <p className="m-0 text-center text-sm text-[#3d4b43]">Belum punya akun? <Link to="/register-user" className="font-bold text-[#1f5a3d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">Daftar</Link></p>}
+                </div>
             )}
         </div>
-    )
-}
+    );
+};
 
 export default FormLogin;

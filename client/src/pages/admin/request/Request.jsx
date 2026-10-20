@@ -1,238 +1,80 @@
-import { apiFetch } from "../../../services/apiFetch.js";
-import React, { useState, useEffect } from 'react';
-import { useSocket } from '../../../context/SocketContext';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
+import { useSocket } from '../../../context/SocketContext';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
+import useAdminCollection from '../../../hooks/useAdminCollection';
+import { adminRequest } from '../../../services/adminService';
+import { AdminButton, AdminPageHeader, AdminTable, ConfirmModal, TableMessage } from '../../../components/fragments/admin/AdminUI';
+import { cellClass, pageClass, rowClass } from '../../../components/fragments/admin/adminStyles';
 
 const Request = () => {
-    useDocumentTitle("Request")
-
+    useDocumentTitle('Request');
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTab = searchParams.get('tab') || 'buku';
-
-    const [bookRequests, setBookRequests] = useState([]);
-    const [passRequests, setPassRequests] = useState([]);
-    const token = localStorage.getItem('admin_token');
-    const [registerRequests, setRegisterRequests] = useState([]);
-
-    const fetchRequests = async () => {
-        try {
-            const [bookRes, passRes, regRes] = await Promise.all([
-                apiFetch("http://localhost:5000/api/transactions/pending", { headers: { "Authorization": `Bearer ${token}` } }),
-                apiFetch("http://localhost:5000/api/users/requests/password", { headers: { "Authorization": `Bearer ${token}` } }),
-                apiFetch("http://localhost:5000/api/users/requests/register", { headers: { "Authorization": `Bearer ${token}` } })
-            ]);
-            
-            if (bookRes.ok) setBookRequests(await bookRes.json());
-            if (passRes.ok) setPassRequests(await passRes.json());
-            if (regRes.ok) setRegisterRequests(await regRes.json());
-        } catch (error) {
-            console.error("Gagal mengambil request:", error);
-            toast.error("Gagal mengambil data request");
-        }
-    };
-
+    const selectedTab = searchParams.get('tab');
+    const activeTab = ['buku', 'password', 'register'].includes(selectedTab) ? selectedTab : 'buku';
+    const books = useAdminCollection('/transactions/pending');
+    const passwords = useAdminCollection('/users/requests/password');
+    const registrations = useAdminCollection('/users/requests/register');
+    const [busy, setBusy] = useState('');
+    const [rejectedRegistration, setRejectedRegistration] = useState(null);
+    const [error, setError] = useState('');
     const socket = useSocket();
-
-    useEffect(() => { fetchRequests(); }, []);
+    const refreshBooks = books.refresh;
+    const refreshPasswords = passwords.refresh;
+    const refreshRegistrations = registrations.refresh;
 
     useEffect(() => {
         if (!socket) return;
-        socket.on('new_request', () => {
-            fetchRequests();
-        });
-        return () => socket.off('new_request');
-    }, [socket]);
+        const refresh = () => { refreshBooks(); refreshPasswords(); refreshRegistrations(); };
+        socket.on('new_request', refresh);
+        return () => socket.off('new_request', refresh);
+    }, [socket, refreshBooks, refreshPasswords, refreshRegistrations]);
 
-    const handleBookAction = async (id, action) => {
+    const tabs = [
+        { key: 'buku', label: 'Peminjaman dan pengembalian', resource: books },
+        { key: 'password', label: 'Reset password', resource: passwords },
+        { key: 'register', label: 'Pendaftaran akun', resource: registrations },
+    ];
+    const resource = tabs.find(tab => tab.key === activeTab).resource;
+    const process = async (type, id, action) => {
+        if (busy) return;
+        setBusy(`${type}-${id}`); setError('');
+        const endpoints = { buku: `/transactions/${id}/action`, password: `/users/${id}/reset-action`, register: `/users/${id}/register-action` };
         try {
-            const response = await apiFetch(`http://localhost:5000/api/transactions/${id}/action`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-                body: JSON.stringify({ action })
-            });
-
-            if (response.ok) {
-                fetchRequests();
-                toast.success("Aksi berhasil diproses");
-            } else {
-                const errorData = await response.json();
-                toast.error(errorData.message || "Gagal memproses aksi");
-            }
-        } catch (error) { 
-            console.error("Gagal memproses aksi:", error); 
-            toast.error("Terjadi kesalahan server");
-        }
-    };
-
-    const handlePassAction = async (id, action) => {
-        try {
-            const response = await apiFetch(`http://localhost:5000/api/users/${id}/reset-action`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-                body: JSON.stringify({ action })
-            });
-
-            if (response.ok) {
-                fetchRequests();
-                toast.success("Aksi reset password berhasil diproses");
-            } else {
-                toast.error("Gagal memproses aksi");
-            }
-        } catch (error) { 
-            console.error("Gagal memproses aksi:", error); 
-            toast.error("Terjadi kesalahan server");
-        }
-    };
-
-    const handleRegisterAction = async (id, action) => {
-        try {
-            const response = await apiFetch(`http://localhost:5000/api/users/${id}/register-action`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-                body: JSON.stringify({ action })
-            });
-            
-            if (response.ok) {
-                fetchRequests(); 
-                toast.success("Aksi pendaftaran berhasil diproses");
-            } else {
-                toast.error("Gagal memproses aksi pendaftaran");
-            }
-        } catch (error) { 
-            console.error(error); 
-            toast.error("Terjadi kesalahan server");
-        }
+            await adminRequest(endpoints[type], { method: 'PUT', body: JSON.stringify({ action }) });
+            ({ buku: refreshBooks, password: refreshPasswords, register: refreshRegistrations })[type]();
+            setRejectedRegistration(null); toast.success('Permintaan berhasil diproses');
+        } catch (requestError) {
+            if (type === 'register' && action === 'REJECT') setError(requestError.message);
+            else toast.error(requestError.message);
+        } finally { setBusy(''); }
     };
 
     return (
-        <div className="p-8">
-            <div className="mb-8">
-                <h1 className="text-2xl font-bold text-gray-800">Pusat Permintaan (Request)</h1>
-                <p className="text-gray-500 text-sm mt-1">Tinjau dan proses permintaan dari anggota perpustakaan</p>
+        <div className={pageClass}>
+            <AdminPageHeader title="Pusat permintaan" description="Tinjau dan proses permintaan dari anggota perpustakaan." />
+            <div role="tablist" aria-label="Jenis permintaan" className="flex flex-wrap gap-1 border-b border-[#e4e1d6]" onKeyDown={event => {
+                const index = tabs.findIndex(tab => tab.key === activeTab);
+                const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
+                if (next === null) return;
+                event.preventDefault(); setSearchParams({ tab: tabs[next].key }); event.currentTarget.querySelectorAll('[role="tab"]')[next].focus();
+            }}>
+                {tabs.map(tab => <button type="button" key={tab.key} id={`request-tab-${tab.key}`} role="tab" aria-selected={activeTab === tab.key} aria-controls={`request-panel-${tab.key}`} tabIndex={activeTab === tab.key ? 0 : -1} onClick={() => setSearchParams({ tab: tab.key })} className={`-mb-px min-h-12 cursor-pointer border-b-3 px-5 text-left text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#1f5a3d] ${activeTab === tab.key ? 'border-[#1f5a3d] text-[#1f5a3d]' : 'border-transparent text-[#55645b] hover:text-[#1f5a3d]'}`}>{tab.label} ({tab.resource.data.length})</button>)}
             </div>
-
-            {/* TAB NAVIGASI */}
-            <div className="flex gap-4 border-b border-gray-200 mb-6">
-                <button 
-                    onClick={() => setSearchParams({ tab: 'buku' })}
-                    className={`pb-3 font-semibold px-2 ${activeTab === 'buku' ? 'border-green-800 text-green-800' : ''}`}
-                >
-                    Peminjaman & Pengembalian ({bookRequests.length})
-                </button>
-                <button 
-                    onClick={() => setSearchParams({ tab: 'password' })}
-                    className={`pb-3 font-semibold px-2 ${activeTab === 'password' ? 'border-green-800 text-green-800' : ''}`}
-                >
-                    Reset Password ({passRequests.length})
-                </button>
-                <button 
-                    onClick={() => setSearchParams({ tab: 'register' })}
-                    className={`pb-3 font-semibold px-2 ${activeTab === 'register' ? 'border-green-800 text-green-800' : ''}`}
-                >
-                    Pendaftaran Akun ({registerRequests.length})
-                </button>
+            <div id={`request-panel-${activeTab}`} role="tabpanel" aria-labelledby={`request-tab-${activeTab}`}>
+                <AdminTable label={tabs.find(tab => tab.key === activeTab).label} headers={activeTab === 'buku' ? ['Peminjam', 'Buku', 'Jenis request', 'Aksi'] : ['NIS / Identifier', activeTab === 'password' ? 'Nama user' : 'Nama pendaftar', 'Email', 'Aksi']}>
+                    {resource.loading || resource.error || resource.data.length === 0 ? <TableMessage columns={4} loading={resource.loading} error={resource.error} onRetry={resource.refresh} empty="Tidak ada permintaan yang menunggu diproses." /> : resource.data.map(item => (
+                        <tr key={item.id} className={rowClass}>
+                            {activeTab === 'buku' ? <><td className={`${cellClass} text-[15px] font-extrabold`}>{item.user?.name || 'Anggota dihapus'}</td><td className={`${cellClass} text-[#3d4b43]`}>{item.book?.title || 'Buku dihapus'}</td><td className={cellClass}><span className={`inline-block rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap ${item.status === 'PENDING_BORROW' ? 'bg-[#f8ebc8] text-[#6b4700]' : 'bg-[#e8eef3] text-[#2e4a5f]'}`}>{item.status === 'PENDING_BORROW' ? 'Minta pinjam' : 'Minta kembali'}</span></td></> : <><td className={`${cellClass} font-mono ${activeTab === 'register' ? 'font-bold' : ''}`}>{item.identifier}</td><td className={`${cellClass} text-[15px] font-extrabold`}>{item.name}</td><td className={`${cellClass} text-[#3d4b43]`}>{item.email}</td></>}
+                            <td className={`${cellClass} text-right whitespace-nowrap`}><div className="inline-flex gap-2">
+                                {activeTab === 'buku' ? item.status === 'PENDING_BORROW' ? <><AdminButton compact disabled={Boolean(busy)} onClick={() => process('buku', item.id, 'APPROVE_BORROW')}>{busy === `buku-${item.id}` ? 'Memproses...' : 'Terima pinjam'}</AdminButton><AdminButton compact variant="reject" disabled={Boolean(busy)} onClick={() => process('buku', item.id, 'REJECT_BORROW')}>Tolak</AdminButton></> : <AdminButton compact variant="blue" disabled={Boolean(busy)} onClick={() => process('buku', item.id, 'APPROVE_RETURN')}>{busy === `buku-${item.id}` ? 'Memproses...' : 'Terima kembali'}</AdminButton> : <><AdminButton compact disabled={Boolean(busy)} onClick={() => process(activeTab, item.id, 'APPROVE')}>{busy === `${activeTab}-${item.id}` ? 'Memproses...' : activeTab === 'password' ? 'Izinkan' : 'Terima akun'}</AdminButton><AdminButton compact variant="reject" disabled={Boolean(busy)} onClick={() => { if (activeTab === 'register') { setError(''); setRejectedRegistration(item); } else process('password', item.id, 'REJECT'); }}>{activeTab === 'password' ? 'Tolak' : 'Tolak (hapus)'}</AdminButton></>}
+                            </div></td>
+                        </tr>
+                    ))}
+                </AdminTable>
             </div>
-
-            {/* KONTEN TAB BUKU */}
-            {activeTab === 'buku' && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <table className="w-full text-left">
-                        <thead className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                            <tr>
-                                <th className="px-6 py-4">Peminjam</th>
-                                <th className="px-6 py-4">Buku</th>
-                                <th className="px-6 py-4">Jenis Request</th>
-                                <th className="px-6 py-4 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {bookRequests.length === 0 ? (<tr><td colSpan="4" className="text-center py-8 text-gray-500">Tidak ada request.</td></tr>) : 
-                            bookRequests.map(req => (
-                                <tr key={req.id} className="hover:bg-gray-50/50 border-gray-200">
-                                    <td className="px-6 py-4 font-semibold">{req.user.name}</td>
-                                    <td className="px-6 py-4 text-gray-600">{req.book.title}</td>
-                                    <td className="px-6 py-4">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${req.status === 'PENDING_BORROW' ? 'bg-yellow-100 text-yellow-700' : 'bg-blue-100 text-blue-700'}`}>
-                                            {req.status === 'PENDING_BORROW' ? 'Minta Pinjam' : 'Minta Kembali'}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-right space-x-2">
-                                        {req.status === 'PENDING_BORROW' ? (
-                                            <>
-                                                <button onClick={() => handleBookAction(req.id, 'APPROVE_BORROW')} className="bg-green-800 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-green-900">Terima Pinjam</button>
-                                                <button onClick={() => handleBookAction(req.id, 'REJECT_BORROW')} className="bg-red-100 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-red-200">Tolak</button>
-                                            </>
-                                        ) : (
-                                            <button onClick={() => handleBookAction(req.id, 'APPROVE_RETURN')} className="bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700">Terima Kembali</button>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-
-            {/* KONTEN TAB PASSWORD */}
-            {activeTab === 'password' && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <table className="w-full text-left">
-                        <thead className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                            <tr>
-                                <th className="px-6 py-4">Identifier / NIS</th>
-                                <th className="px-6 py-4">Nama User</th>
-                                <th className="px-6 py-4">Email</th>
-                                <th className="px-6 py-4 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {passRequests.length === 0 ? (<tr><td colSpan="4" className="text-center py-8 text-gray-500">Tidak ada request.</td></tr>) : 
-                            passRequests.map(user => (
-                                <tr key={user.id}>
-                                    <td className="px-6 py-4 font-mono">{user.identifier}</td>
-                                    <td className="px-6 py-4 font-semibold">{user.name}</td>
-                                    <td className="px-6 py-4 text-gray-600">{user.email}</td>
-                                    <td className="px-6 py-4 text-right space-x-2">
-                                        <button onClick={() => handlePassAction(user.id, 'APPROVE')} className="bg-green-800 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-green-900">Izinkan</button>
-                                        <button onClick={() => handlePassAction(user.id, 'REJECT')} className="bg-red-100 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-red-200">Tolak</button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-
-            {activeTab === 'register' && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <table className="w-full text-left">
-                        <thead className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                            <tr>
-                                <th className="px-6 py-4">NIS / Identifier</th>
-                                <th className="px-6 py-4">Nama Pendaftar</th>
-                                <th className="px-6 py-4">Email</th>
-                                <th className="px-6 py-4 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {registerRequests.length === 0 ? (<tr><td colSpan="4" className="text-center py-8 text-gray-500">Tidak ada request pendaftaran.</td></tr>) : 
-                            registerRequests.map(req => (
-                                <tr key={req.id}>
-                                    <td className="px-6 py-4 font-mono font-bold text-gray-800">{req.identifier}</td>
-                                    <td className="px-6 py-4 font-semibold">{req.name}</td>
-                                    <td className="px-6 py-4 text-gray-600">{req.email}</td>
-                                    <td className="px-6 py-4 text-right space-x-2">
-                                        <button onClick={() => handleRegisterAction(req.id, 'APPROVE')} className="bg-green-800 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-green-900">Terima Akun</button>
-                                        <button onClick={() => handleRegisterAction(req.id, 'REJECT')} className="bg-red-100 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-red-200">Tolak (Hapus)</button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
+            {rejectedRegistration && <ConfirmModal name={`pendaftaran ${rejectedRegistration.name}`} busy={Boolean(busy)} error={error} onClose={() => { if (!busy) setRejectedRegistration(null); }} onConfirm={() => process('register', rejectedRegistration.id, 'REJECT')} />}
         </div>
     );
 };

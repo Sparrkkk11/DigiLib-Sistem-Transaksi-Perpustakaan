@@ -1,16 +1,15 @@
-import React from "react";
-import Reading from "../../assets/reading.jpeg";
+import Reading from "../../assets/login-reading.jpg";
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import FormLogin from "../../components/fragments/auth/FormLogin";
-import AuthLayout from "../../layouts/AuthLayout";
+import LoginLayout from "../../layouts/LoginLayout";
 
 const LoginUser = () => {
-    useDocumentTitle("Masuk User");
+    useDocumentTitle("Masuk Anggota");
 
     return (
-        <AuthLayout imageSrc={Reading} imagePosition="right">
+        <LoginLayout imageSrc={Reading} type="user">
             <FormLogin type="user" />
-        </AuthLayout>
+        </LoginLayout>
     );
 }
 

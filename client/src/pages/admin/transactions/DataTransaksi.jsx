@@ -1,80 +1,33 @@
-import { apiFetch } from "../../../services/apiFetch.js";
-import React, { useState, useEffect } from 'react';
-import { toast } from 'react-hot-toast';
+import { useState } from 'react';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
+import useAdminCollection from '../../../hooks/useAdminCollection';
+import { AdminPageHeader, AdminTable, TableMessage } from '../../../components/fragments/admin/AdminUI';
+import { cellClass, pageClass, rowClass } from '../../../components/fragments/admin/adminStyles';
+
+const statuses = {
+    PENDING_BORROW: { label: 'Menunggu pinjam', className: 'bg-[#f8ebc8] text-[#6b4700]' },
+    BORROWED: { label: 'Sedang dipinjam', className: 'bg-[#e8eef3] text-[#2e4a5f]' },
+    PENDING_RETURN: { label: 'Menunggu kembali', className: 'bg-[#fce5cf] text-[#8a4300]' },
+    RETURNED: { label: 'Selesai / kembali', className: 'bg-[#e3ede6] text-[#1f5a3d]' },
+    REJECTED: { label: 'Ditolak', className: 'bg-[#fbe3dc] text-[#8a1f11]' },
+};
+const filters = [['ALL', 'Semua'], ['PENDING_BORROW', 'Menunggu pinjam'], ['BORROWED', 'Dipinjam'], ['PENDING_RETURN', 'Menunggu kembali'], ['RETURNED', 'Selesai'], ['REJECTED', 'Ditolak']];
+const formatDate = value => value ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
 
 const DataTransaksi = () => {
-    useDocumentTitle("Data Transaksi");
-
-    const [transactions, setTransactions] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        const fetchTransactions = async () => {
-            const token = localStorage.getItem('admin_token');
-            try {
-                const response = await apiFetch("http://localhost:5000/api/transactions", {
-                    headers: { "Authorization": `Bearer ${token}` }
-                });
-                if (response.ok) setTransactions(await response.json());
-            } catch (error) {
-                console.error("Gagal mengambil riwayat:", error);
-                toast.error("Gagal mengambil data transaksi");
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchTransactions();
-    }, []);
-
-    const getStatusBadge = (status) => {
-        switch(status) {
-            case 'PENDING_BORROW': return <span className="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs font-bold">Menunggu Pinjam</span>;
-            case 'BORROWED': return <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold">Sedang Dipinjam</span>;
-            case 'PENDING_RETURN': return <span className="bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-xs font-bold">Menunggu Kembali</span>;
-            case 'RETURNED': return <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">Selesai / Kembali</span>;
-            case 'REJECTED': return <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold">Ditolak</span>;
-            default: return <span className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs font-bold">{status}</span>;
-        }
-    };
-
-    const formatDate = (dateString) => {
-        if (!dateString) return "-";
-        return new Date(dateString).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-    };
-
+    useDocumentTitle('Data Transaksi');
+    const { data: transactions, loading, error, refresh } = useAdminCollection('/transactions');
+    const [filter, setFilter] = useState('ALL');
+    const visible = filter === 'ALL' ? transactions : transactions.filter(transaction => transaction.status === filter);
     return (
-        <div className="p-8">
-            <div className="mb-8">
-                <h1 className="text-2xl font-bold text-gray-800">Riwayat Transaksi</h1>
-                <p className="text-gray-500 text-sm mt-1">Daftar seluruh aktivitas peminjaman dan pengembalian perpustakaan</p>
-            </div>
-
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <table className="w-full text-left">
-                    <thead className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                        <tr>
-                            <th className="px-6 py-4">Peminjam</th>
-                            <th className="px-6 py-4">Buku</th>
-                            <th className="px-6 py-4">Tgl Pinjam</th>
-                            <th className="px-6 py-4">Tgl Kembali</th>
-                            <th className="px-6 py-4">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                        {isLoading ? (<tr><td colSpan="5" className="text-center py-8">Memuat data...</td></tr>) :
-                         transactions.map(trx => (
-                            <tr key={trx.id} className="hover:bg-gray-50 border-gray-200">
-                                <td className="px-6 py-4 font-semibold text-gray-800">{trx.user.name}</td>
-                                <td className="px-6 py-4 text-gray-600">{trx.book?.title || <em className="text-gray-400">{"Buku Dihapus"}</em>}</td>
-                                <td className="px-6 py-4 text-sm text-gray-500">{formatDate(trx.borrowDate)}</td>
-                                <td className="px-6 py-4 text-sm text-gray-500">{formatDate(trx.returnDate)}</td>
-                                <td className="px-6 py-4">{getStatusBadge(trx.status)}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+        <div className={pageClass}>
+            <AdminPageHeader title="Riwayat transaksi" description="Daftar seluruh aktivitas peminjaman dan pengembalian perpustakaan." />
+            <div role="group" aria-label="Filter status transaksi" className="flex flex-wrap gap-2.5">{filters.map(([key, label]) => <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)} className={`min-h-11 cursor-pointer rounded-full border-[1.5px] border-[#1f5a3d] px-5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d] ${filter === key ? 'bg-[#1f5a3d] text-white' : 'text-[#1f5a3d] hover:bg-[#e3ede6]'}`}>{label}</button>)}</div>
+            <AdminTable label="Riwayat transaksi" headers={['Peminjam', 'Buku', 'Tgl pinjam', 'Tgl kembali', 'Status']}>
+                {loading || error || visible.length === 0 ? <TableMessage columns={5} loading={loading} error={error} onRetry={refresh} empty={filter === 'ALL' ? 'Belum ada transaksi.' : 'Tidak ada transaksi untuk status ini.'} /> : visible.map(transaction => (
+                    <tr key={transaction.id} className={rowClass}><td className={`${cellClass} text-[15px] font-extrabold`}>{transaction.user?.name || 'Anggota dihapus'}</td><td className={`${cellClass} text-[#3d4b43]`}>{transaction.book?.title || <em className="text-[#55645b]">Buku dihapus</em>}</td><td className={`${cellClass} whitespace-nowrap text-[#55645b]`}>{formatDate(transaction.borrowDate)}</td><td className={`${cellClass} whitespace-nowrap text-[#55645b]`}>{formatDate(transaction.returnDate)}</td><td className={cellClass}><span className={`inline-block rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap ${statuses[transaction.status]?.className || 'bg-[#e9e6db] text-[#55645b]'}`}>{statuses[transaction.status]?.label || transaction.status}</span></td></tr>
+                ))}
+            </AdminTable>
         </div>
     );
 };

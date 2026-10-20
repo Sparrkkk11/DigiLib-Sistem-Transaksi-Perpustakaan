@@ -1,13 +1,12 @@
-import React from 'react';
 import { Outlet } from 'react-router-dom';
 import AdminNavbar from '../components/fragments/admin/AdminNavbar';
 
 const AdminLayout = () => {
     return (
-        <div className="flex min-h-screen bg-gray-50 font-sans">
+        <div className="flex min-h-svh flex-col bg-[#f6f4ee] font-jakarta text-[#14231b] lg:flex-row">
             <AdminNavbar />
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="min-w-0 flex-1">
                 <Outlet /> 
             </div>
         </div>
