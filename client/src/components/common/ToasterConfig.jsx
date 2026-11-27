@@ -1,4 +1,4 @@
-import { Toaster, ToastBar, toast } from 'react-hot-toast';
+import { Toaster, ToastBar, toast, resolveValue } from 'react-hot-toast';
 import { X } from 'lucide-react';
 
 const ToasterConfig = () => {
@@ -14,7 +14,7 @@ const ToasterConfig = () => {
         }
       }}
     >
-      {(t) => (
+      {(t) => t.type === 'custom' ? resolveValue(t.message, t) : (
         <ToastBar toast={t}>
           {({ icon, message }) => (
             <div className="flex items-center gap-2">
@@ -23,6 +23,8 @@ const ToasterConfig = () => {
               
               {t.type !== 'loading' && (
                 <button 
+                  type="button"
+                  aria-label="Tutup pesan"
                   onClick={() => toast.dismiss(t.id)} 
                   className="ml-3 p-1 rounded-full text-gray-400 hover:bg-gray-100 hover:text-red-500 transition"
                 >

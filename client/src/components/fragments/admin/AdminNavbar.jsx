@@ -5,6 +5,7 @@ import { Book, LayoutDashboard, NotebookPen, Scale, Users, LogOut, Menu, X } fro
 import { useSocket } from '../../../context/SocketContext';
 import LogoPutih from '../../../assets/LogoPutih.png';
 import { ConfirmModal } from './AdminUI';
+import RealtimeToast from '../../common/RealtimeToast';
 
 const links = [
     { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -31,9 +32,7 @@ const AdminNavbar = () => {
             if (pathname === '/admin/request' && tab === type) return;
             setRequestCount(count => count + 1);
             toast.custom(t => (
-                <button type="button" onClick={() => { navigate(`/admin/request?tab=${type}`); toast.dismiss(t.id); setRequestCount(0); setMobileOpen(false); }} className="w-full max-w-sm cursor-pointer rounded-2xl bg-[#14382a] p-4 text-left font-jakarta text-white shadow-xl focus-visible:outline-2 focus-visible:outline-[#f3d58b]">
-                    <strong className="text-sm">Permintaan baru</strong><p className="mt-1 text-sm text-[#cfe0d5]">{data.message}</p>
-                </button>
+                <RealtimeToast notification={t} audience="admin" message={data.message} onOpen={() => { navigate(`/admin/request?tab=${type}`); setRequestCount(0); setMobileOpen(false); }} />
             ), { duration: 5000, position: 'bottom-right' });
         };
         socket.on('new_request', handleRequest);
