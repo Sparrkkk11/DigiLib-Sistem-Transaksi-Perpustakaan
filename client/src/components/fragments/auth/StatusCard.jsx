@@ -5,7 +5,7 @@ const content = {
     approval: {
         pending: { title: 'Verifikasi akun', description: 'Pendaftaran Anda sedang menunggu persetujuan admin. Halaman ini akan diperbarui otomatis begitu ada keputusan.' },
         approved: { title: 'Akun aktif', description: 'Akun Anda sudah dibuat. Sekarang Anda bisa masuk dan mulai meminjam buku.' },
-        rejected: { title: 'Pendaftaran ditolak', description: 'Maaf, admin menolak permintaan pendaftaran Anda. Pastikan NIS / NIP dan nama yang dimasukkan sesuai data sekolah.' },
+        rejected: { title: 'Pendaftaran ditolak', description: 'Maaf, admin menolak permintaan pendaftaran Anda. Pastikan email dan nama yang dimasukkan sudah benar.' },
         retryTo: '/register-user',
         retryLabel: 'Daftar ulang',
     },

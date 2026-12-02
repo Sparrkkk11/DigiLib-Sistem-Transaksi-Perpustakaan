@@ -5,7 +5,6 @@ import LogoHijau from "../../../assets/logoHijau.png";
 import { registerUser } from "../../../services/authService";
 
 const fields = [
-    { name: "identifier", label: "NIS / NISN / NIP", placeholder: "Nomor identitas", type: "text", autoComplete: "username" },
     { name: "name", label: "Nama lengkap", placeholder: "Nama lengkap", type: "text", autoComplete: "name" },
     { name: "email", label: "Email", placeholder: "nama@email.com", type: "email", autoComplete: "email" },
 ];
@@ -17,7 +16,7 @@ const inputClasses = "h-11.5 w-full rounded-[14px] border-[1.5px] border-[#cfcbb
 
 const FormRegister = () => {
     const navigate = useNavigate();
-    const [formData, setFormData] = useState({ identifier: "", name: "", email: "", password: "", confirmPassword: "" });
+    const [formData, setFormData] = useState({ name: "", email: "", password: "", confirmPassword: "" });
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
     const [visiblePasswords, setVisiblePasswords] = useState({ password: false, confirmPassword: false });
@@ -41,9 +40,9 @@ const FormRegister = () => {
         setIsLoading(true);
         setError("");
         try {
-            const identifier = formData.identifier.trim();
-            await registerUser({ identifier, name: formData.name.trim(), email: formData.email.trim(), password: formData.password });
-            navigate(`/waiting-approval/${encodeURIComponent(identifier)}`);
+            const email = formData.email.trim().toLowerCase();
+            await registerUser({ name: formData.name.trim(), email, password: formData.password });
+            navigate(`/waiting-approval/${encodeURIComponent(email)}`);
         } catch (registrationError) {
             setError(registrationError.message || "Pendaftaran belum berhasil. Silakan coba lagi.");
         } finally {
@@ -54,7 +53,7 @@ const FormRegister = () => {
     return (
         <div className="flex w-full max-w-115 flex-col gap-5">
             <div className="flex flex-col gap-3">
-                <img src={LogoHijau} alt="DigiLib SMEKDA" className="h-9 w-auto self-start" />
+                <img src={LogoHijau} alt="DigiLib" className="h-9 w-auto self-start" />
                 <h1 className="m-0 font-display text-[40px] leading-none font-normal tracking-[-0.01em]">Daftar akun baru</h1>
                 <div className="h-6 shrink-0">
                     {error ? (
@@ -67,7 +66,7 @@ const FormRegister = () => {
 
             <form onSubmit={handleRegister} aria-busy={isLoading} className="grid gap-3.5 min-[480px]:grid-cols-2">
                 {fields.map(field => (
-                    <div key={field.name} className={`flex min-w-0 flex-col gap-1.5 ${field.name === "email" ? "min-[480px]:col-span-2" : ""}`}>
+                    <div key={field.name} className="flex min-w-0 flex-col gap-1.5 min-[480px]:col-span-2">
                         <label htmlFor={`register-${field.name}`} className="text-sm font-bold">{field.label}</label>
                         <input
                             id={`register-${field.name}`}

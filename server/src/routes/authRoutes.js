@@ -8,8 +8,8 @@ router.post("/login", login);
 
 router.post("/login-qr", loginQR);
 
-router.get("/registration-status/:identifier", checkRegistrationStatus);
+router.get("/registration-status/:email", checkRegistrationStatus);
 router.post("/forgot-password", forgotPassword);
-router.get("/reset-status/:identifier", checkResetStatus);
+router.get("/reset-status/:email", checkResetStatus);
 
 export default router;

@@ -4,7 +4,7 @@ import { ArrowLeft, Heart, LoaderCircle } from 'lucide-react';
 import { PanelButton } from '../../common/PanelUI';
 import { bookPalettes } from './memberStyles';
 
-export const MemberPageHeader = ({ title, description, children }) => <header className="flex flex-wrap items-end justify-between gap-6"><div className="flex min-w-0 flex-col gap-2"><h1 className="m-0 font-display text-[38px] leading-none font-normal tracking-[-0.01em] sm:text-5xl">{title}</h1><p className="m-0 text-base text-[#3d4b43]">{description}</p></div>{children}</header>;
+export const MemberPageHeader = ({ title, description, children }) => <header className="flex flex-wrap items-end justify-between gap-4 sm:gap-6"><div className="flex min-w-0 flex-col gap-1.5 sm:gap-2"><h1 className="m-0 font-display text-[32px] leading-none font-normal tracking-[-0.01em] sm:text-5xl">{title}</h1><p className="m-0 text-sm text-[#3d4b43] sm:text-base">{description}</p></div>{children}</header>;
 
 export const ResourceMessage = ({ resource, empty }) => (
     <div className="flex flex-col items-center gap-4 rounded-3xl border border-[#e4e1d6] bg-[#fbfaf6] px-6 py-12 text-center text-sm text-[#55645b]">

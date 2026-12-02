@@ -13,21 +13,21 @@ export const PanelButton = ({ children, variant = 'primary', compact = false, cl
 };
 
 export const PanelPageHeader = ({ title, description, children }) => (
-    <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex flex-col gap-2">
-            <h1 className="m-0 font-display text-[38px] leading-none font-normal tracking-[-0.01em] sm:text-5xl">{title}</h1>
-            <p className="m-0 text-base text-[#3d4b43]">{description}</p>
+    <header className="flex flex-wrap items-end justify-between gap-4 sm:gap-5">
+        <div className="flex flex-col gap-1.5 sm:gap-2">
+            <h1 className="m-0 font-display text-[32px] leading-none font-normal tracking-[-0.01em] sm:text-5xl">{title}</h1>
+            <p className="m-0 text-sm text-[#3d4b43] sm:text-base">{description}</p>
         </div>
         {children}
     </header>
 );
 
 export const PanelTable = ({ headers, children, label }) => (
-    <section aria-label={label} className="min-w-0 overflow-hidden rounded-3xl border border-[#e4e1d6] bg-white">
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${label}, tabel dapat digeser`}>
-            <table className="w-full min-w-180 border-collapse text-left">
-                <thead className="border-b border-[#e4e1d6] bg-[#fbfaf6] text-xs font-bold tracking-[0.08em] text-[#55645b] uppercase">
-                    <tr>{headers.map((header, index) => <th key={header} scope="col" className={`px-6 py-4 ${header === 'Aksi' ? 'text-right' : index === 0 && header === 'Pin' ? 'w-16 text-center' : ''}`}>{header}</th>)}</tr>
+    <section aria-label={label} className="min-w-0 overflow-hidden rounded-2xl border border-[#e4e1d6] bg-white sm:rounded-3xl">
+        <div className="digilib-scroll overflow-x-auto" tabIndex={0} role="region" aria-label={`${label}, tabel dapat digeser`}>
+            <table className="w-full min-w-150 border-collapse text-left">
+                <thead className="border-b border-[#e4e1d6] bg-[#fbfaf6] text-[11px] font-bold tracking-[0.08em] text-[#55645b] uppercase sm:text-xs">
+                    <tr>{headers.map((header, index) => <th key={header} scope="col" className={`px-4 py-3.5 sm:px-6 sm:py-4 ${header === 'Aksi' ? 'text-right' : index === 0 && header === 'Pin' ? 'w-14 text-center sm:w-16' : ''}`}>{header}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-[#f0ede2] text-sm">{children}</tbody>
             </table>
@@ -70,13 +70,13 @@ export const PanelModal = ({ title, children, onClose, busy = false, size = 'for
             if (previousFocus?.isConnected) previousFocus.focus();
         };
     }, []);
-    const widths = { form: 'max-w-180', member: 'max-w-120', profile: 'max-w-115', return: 'max-w-110', detail: 'max-w-220', confirm: 'max-w-105' };
+    const widths = { form: 'max-w-180', member: 'max-w-120', profile: 'max-w-135', return: 'max-w-110', detail: 'max-w-260', confirm: 'max-w-105' };
     return (
         <dialog ref={ref} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => {
             if (event.target !== event.currentTarget || busy) return;
             const rect = event.currentTarget.getBoundingClientRect();
             if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
-        }} className={`fixed inset-0 m-auto max-h-[calc(100svh-32px)] w-[calc(100%-32px)] overflow-y-auto rounded-4xl border-0 bg-white p-0 font-jakarta text-[#14231b] shadow-[0_32px_80px_rgba(0,0,0,0.35)] backdrop:bg-[#0c241a]/62 ${widths[size]}`}>
+        }} className={`digilib-scroll fixed inset-0 m-auto max-h-[calc(100svh-32px)] w-[calc(100%-32px)] overflow-y-auto rounded-4xl border-0 bg-white p-0 font-jakarta text-[#14231b] shadow-[0_32px_80px_rgba(0,0,0,0.35)] backdrop:bg-[#0c241a]/62 ${widths[size]}`}>
             {bare ? <h2 id={titleId} className="sr-only">{title}</h2> : <div className="flex items-center justify-between gap-4 px-6 pt-6 sm:px-9 sm:pt-8"><h2 id={titleId} className="m-0 font-display text-4xl leading-none font-normal">{title}</h2><ModalClose onClick={onClose} disabled={busy} /></div>}
             <div className={bare ? '' : 'px-6 pt-5 pb-6 sm:px-9 sm:pb-8'}>{children}</div>
         </dialog>

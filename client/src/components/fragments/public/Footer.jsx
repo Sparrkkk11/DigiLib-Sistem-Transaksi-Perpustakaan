@@ -5,13 +5,13 @@ const contactLinkClasses = "w-fit break-all transition-colors duration-200 hover
 
 const Footer = () => {
     return (
-        <footer id="kontak" aria-label="Informasi perpustakaan" className="mx-auto w-[calc(100%-48px)] max-w-310 scroll-mt-10 pt-16 pb-10 font-jakarta text-[#14231b] md:w-[calc(100%-64px)] md:pt-24">
-            <div className="grid gap-10 pb-12 sm:grid-cols-2 lg:grid-cols-4">
+        <footer id="kontak" aria-label="Informasi perpustakaan" className="mx-auto w-[calc(100%-32px)] max-w-310 scroll-mt-10 pt-14 pb-10 font-jakarta text-[#14231b] sm:w-[calc(100%-48px)] md:w-[calc(100%-64px)] md:pt-24">
+            <div className="grid gap-8 pb-10 sm:grid-cols-2 sm:gap-10 sm:pb-12 lg:grid-cols-4">
                 <div className="flex flex-col gap-4">
                     <Link to="/" className="w-fit text-xl font-extrabold no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">
-                        DigiLib <span className="text-[#1f5a3d]">SMEKDA</span>
+                        Digi<span className="text-[#1f5a3d]">Lib</span>
                     </Link>
-                    <p className="m-0 text-sm leading-[1.7] text-[#3d4b43]">Sistem informasi perpustakaan digital SMKN 2 Purwakarta untuk layanan sirkulasi dan pengelolaan katalog buku yang efisien dan transparan.</p>
+                    <p className="m-0 text-sm leading-[1.7] text-[#3d4b43]">Sistem informasi perpustakaan digital terbuka untuk layanan sirkulasi dan pengelolaan katalog buku yang efisien dan transparan.</p>
                 </div>
 
                 <div className="flex flex-col gap-3 text-sm text-[#3d4b43]">
@@ -27,9 +27,9 @@ const Footer = () => {
                 <div className="flex flex-col gap-3 text-sm text-[#3d4b43]">
                     <h2 className="m-0 text-[15px] font-bold text-[#14231b]">Kontak</h2>
                     <address className="flex flex-col gap-3 not-italic">
-                        <span>SMK Negeri 2 Purwakarta</span>
+                        <span>Perpustakaan Digital DigiLib</span>
                         <a href="tel:081234567890" className={contactLinkClasses}>0812-3456-7890</a>
-                        <a href="mailto:digilibsmekda@gmail.com" className={contactLinkClasses}>digilibsmekda@gmail.com</a>
+                        <a href="mailto:hello@digilib.org" className={contactLinkClasses}>hello@digilib.org</a>
                     </address>
                 </div>
 
@@ -53,7 +53,7 @@ const Footer = () => {
             </div>
 
             <p className="m-0 border-t border-[#d6d3c8] pt-6 text-[13px] text-[#55645b]">
-                &copy; 2026 DigiLib SMKN 2 Purwakarta. Seluruh hak cipta dilindungi.
+                &copy; 2026 DigiLib. Perpustakaan Digital Open Source.
             </p>
         </footer>
     );

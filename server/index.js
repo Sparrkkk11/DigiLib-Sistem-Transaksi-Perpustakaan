@@ -74,7 +74,7 @@ app.get("/api/data-rahasia-admin", verifyToken, isAdmin, (req, res) => {
     res.json({ message: "Selamat datang, Paduka Admin. Ini data rahasianya." });
 });
 app.get("/", (req, res) => {
-  res.send("Server DigiLab SMEKDA is Running!");
+  res.send("Server DigiLib is Running!");
 });
 
 // Jalankan Server

@@ -1,4 +1,5 @@
 import { prisma } from  "../src/config/db.js";
+import { buildEan13Barcode } from "../src/utils/barcode.js";
 import bcrypt from 'bcryptjs'; // <--- IMPORT INI UNTUK HASHING PASSWORD
 
 async function main() {
@@ -13,35 +14,31 @@ async function main() {
 
     const usersData = [
         {
-            identifier: '0', // Berdasarkan gambar, Admin memakai identifier 0
-            name: 'Hazel Dide Febrano',
+            name: 'Admin DigiLib',
             email: 'hazeldf11@gmail.com',
             password: adminPassword,
             role: 'ADMIN',
-            isApproved: true // 1 di database
+            isApproved: true
         },
         {
-            identifier: '0088293500', // Sesuai dengan gambar
             name: 'Hazel Dide Febrano',
             email: 'hazeldf02@gmail.com',
             password: memberPassword,
             role: 'MEMBER',
-            isApproved: true // 1 di database
+            isApproved: true
         }
     ];
 
     for (const user of usersData) {
         await prisma.user.upsert({
-            where: { identifier: user.identifier },
+            where: { email: user.email },
             update: {
-                // Update password dan email jika ada perubahan di skrip ini
                 password: user.password,
-                email: user.email,
                 name: user.name,
+                role: user.role,
                 isApproved: user.isApproved
             },
             create: {
-                identifier: user.identifier,
                 name: user.name,
                 email: user.email,
                 password: user.password,
@@ -186,13 +183,15 @@ async function main() {
 
     console.log("Memulai proses seeding buku... ⏳");
 
-    for (const book of booksData) {
+    for (const [index, book] of booksData.entries()) {
+        const defaultBarCode = buildEan13Barcode(index + 1);
         await prisma.book.upsert({
             where: { bookCode: book.bookCode },
             update: {
                 title: book.title,
                 stock: book.stock,
                 isRecommended: book.isRecommended,
+                barCode: book.barCode || defaultBarCode,
                 genres: {
                     set: [], 
                     connect: book.genreIds.map(id => ({ id: id })) 
@@ -200,6 +199,7 @@ async function main() {
             }, 
             create: {
                 bookCode: book.bookCode,
+                barCode: book.barCode || defaultBarCode,
                 title: book.title,
                 author: book.author,
                 publisher: book.publisher,

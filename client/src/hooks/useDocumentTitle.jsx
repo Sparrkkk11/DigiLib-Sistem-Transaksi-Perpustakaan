@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 
 const useDocumentTitle = (title) => {
     useEffect(() => {
-        document.title = `${title} | DigiLab SMEKDA`;
+        document.title = `${title} | DigiLib`;
         
         return () => {
-            document.title = "DigiLab SMEKDA - Perpustakaan Digital";
+            document.title = "DigiLib - Perpustakaan Digital";
         };
     }, [title]);
 };

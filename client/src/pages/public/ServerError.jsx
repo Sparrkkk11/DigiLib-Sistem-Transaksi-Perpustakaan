@@ -25,7 +25,7 @@ const ServerError = () => {
                 </div>
                 <p className="mt-2 mb-0 text-sm text-[#55645b]">
                     Masalah berlanjut? Hubungi petugas perpustakaan di{" "}
-                    <a href="mailto:digilibsmekda@gmail.com" className="break-all hover:text-[#1f5a3d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">digilibsmekda@gmail.com</a>.
+                    <a href="mailto:hello@digilib.org" className="break-all hover:text-[#1f5a3d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">hello@digilib.org</a>.
                 </p>
             </div>
 

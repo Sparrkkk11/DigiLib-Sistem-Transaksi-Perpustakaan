@@ -68,13 +68,13 @@ const FormLogin = ({type}) => {
     const title = isScannerOpen ? `Scan kartu ${cardName}` : isAdmin ? "Masuk Admin" : "Selamat datang kembali";
     const subtitle = isScannerOpen
         ? `Masuk lebih cepat dengan QR code pada kartu ${cardName} Anda.`
-        : isAdmin ? "Masuk untuk mengelola perpustakaan sekolah." : "Masuk untuk menelusuri koleksi dan memantau peminjaman Anda.";
+        : isAdmin ? "Masuk untuk mengelola perpustakaan digital." : "Masuk untuk menelusuri koleksi dan memantau peminjaman Anda.";
     const fieldClasses = "h-13 w-full rounded-[14px] border-[1.5px] border-[#cfcbbd] bg-white px-4.5 text-[15px] text-[#14231b] outline-none transition-colors placeholder:text-[#55645b]/70 focus:border-[#1f5a3d] focus:ring-2 focus:ring-[#1f5a3d]/15 disabled:cursor-wait disabled:opacity-60";
 
     return (
         <div className="flex w-full max-w-100 flex-col gap-5">
             <div className="flex flex-col gap-3">
-                <img src={LogoHijau} alt="DigiLib SMEKDA" className="h-11 w-auto self-start" />
+                <img src={LogoHijau} alt="DigiLib" className="h-11 w-auto self-start" />
                 <h1 className="mt-2 mb-0 font-display text-[48px] leading-none font-normal tracking-[-0.01em]">{title}</h1>
                 <div className="h-16 shrink-0">
                     {error && !isScannerOpen ? (
@@ -93,15 +93,15 @@ const FormLogin = ({type}) => {
                 <div className="flex flex-col gap-5">
                     <form onSubmit={handleLogin} aria-busy={isLoading} className="flex flex-col gap-4.5">
                         <div className="flex flex-col gap-2">
-                            <label htmlFor={`${type}-identity`} className="text-sm font-bold">{isAdmin ? "Email / NIP" : "Email / NIS / NISN / NIP"}</label>
+                            <label htmlFor={`${type}-identity`} className="text-sm font-bold">Email</label>
                             <input
                                 id={`${type}-identity`}
                                 name="email"
-                                type="text"
-                                autoComplete="username"
+                                type="email"
+                                autoComplete="email"
                                 autoCapitalize="none"
                                 spellCheck={false}
-                                placeholder={isAdmin ? "Masukkan identitas admin" : "Masukkan identitas Anda"}
+                                placeholder={isAdmin ? "Masukkan email admin" : "Masukkan email Anda"}
                                 className={fieldClasses}
                                 value={email}
                                 onChange={(event) => setEmail(event.target.value)}

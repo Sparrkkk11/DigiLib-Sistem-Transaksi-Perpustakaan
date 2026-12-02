@@ -1,19 +1,143 @@
-import { useRef, useState } from 'react';
-import { Plus, Star, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Plus, Search, Star, Upload, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
 import useAdminCollection from '../../../hooks/useAdminCollection';
 import { adminRequest } from '../../../services/adminService';
+import { BarcodeImage } from '../../../components/common/CodeImages';
 import { AdminButton, AdminField, AdminModal, AdminPageHeader, AdminTable, ConfirmModal, FormError, ModalClose, RowAction, TableMessage } from '../../../components/fragments/admin/AdminUI';
 import { cellClass, inputClass, pageClass, rowClass } from '../../../components/fragments/admin/adminStyles';
 
-const emptyForm = { bookCode: '', title: '', author: '', publisher: '', synopsis: '', stock: 1, genreIds: [] };
+const emptyForm = { bookCode: '', barCode: '', title: '', author: '', publisher: '', synopsis: '', stock: 1, genreIds: [] };
 
 const BookCover = ({ book }) => {
     const [failed, setFailed] = useState(false);
     const path = book.coverImage;
     const src = path?.startsWith('http') ? path : path ? `http://localhost:5000/uploads/covers/${path}` : null;
-    return src && !failed ? <img src={src} alt={`Cover ${book.title}`} onError={() => setFailed(true)} className="aspect-3/4 w-full max-w-70 rounded-l-md rounded-r-2xl object-cover shadow-xl" /> : <div className="relative flex aspect-3/4 w-full max-w-70 items-end overflow-hidden rounded-l-md rounded-r-2xl bg-[#1f5a3d] p-6 shadow-xl"><span className="absolute inset-y-0 left-0 w-2.5 bg-black/20" /><span className="font-display text-3xl leading-tight text-[#f6f4ee]">{book.title || 'Cover buku'}</span></div>;
+    return src && !failed
+        ? <img src={src} alt={`Cover ${book.title}`} onError={() => setFailed(true)} className="aspect-3/4 w-full max-w-60 shrink-0 rounded-l-md rounded-r-2xl object-cover shadow-xl" />
+        : <div className="relative flex aspect-3/4 w-full max-w-60 shrink-0 items-end overflow-hidden rounded-l-md rounded-r-2xl bg-[#1f5a3d] p-6 shadow-xl"><span className="absolute inset-y-0 left-0 w-2.5 bg-black/20" /><span className="font-display text-3xl leading-tight text-[#f6f4ee]">{book.title || 'Cover buku'}</span></div>;
+};
+
+const GenrePicker = ({ genres, selectedIds, onToggle, disabled, loading }) => {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const containerRef = useRef(null);
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const handleOutside = (event) => {
+            if (containerRef.current && !containerRef.current.contains(event.target)) {
+                setOpen(false);
+            }
+        };
+        const handleKey = (event) => {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('keydown', handleKey);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('keydown', handleKey);
+        };
+    }, [open]);
+
+    const filtered = genres.filter((genre) =>
+        genre.name.toLowerCase().includes(query.trim().toLowerCase())
+    );
+
+    return (
+        <div ref={containerRef} className="relative">
+            <button
+                id="book-genres"
+                type="button"
+                disabled={disabled}
+                aria-expanded={open}
+                aria-haspopup="listbox"
+                onClick={() => {
+                    setOpen((prev) => !prev);
+                    setQuery('');
+                }}
+                className={`${inputClass} flex cursor-pointer items-center justify-between text-left ${open ? 'border-[#1f5a3d] ring-2 ring-[#1f5a3d]/15' : ''}`}
+            >
+                <span className={selectedIds.length ? 'font-semibold text-[#14231b]' : 'text-[#55645b]'}>
+                    {loading
+                        ? 'Memuat genre...'
+                        : selectedIds.length
+                            ? `${selectedIds.length} genre dipilih — klik untuk tambah / ubah`
+                            : '+ Pilih genre buku'}
+                </span>
+                <ChevronDown
+                    size={18}
+                    aria-hidden="true"
+                    className={`shrink-0 text-[#55645b] transition-transform duration-200 ${open ? 'rotate-180 text-[#1f5a3d]' : ''}`}
+                />
+            </button>
+
+            {open && !disabled && (
+                <div className="absolute right-0 left-0 z-30 mt-2 overflow-hidden rounded-2xl border border-[#d6e2da] bg-white shadow-[0_18px_40px_rgba(20,35,27,0.16)]">
+                    <div className="flex items-center gap-2 border-b border-[#ece9df] bg-[#fbfaf6] px-3.5 py-2.5">
+                        <Search size={15} className="shrink-0 text-[#55645b]" aria-hidden="true" />
+                        <input
+                            type="text"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Cari genre..."
+                            autoFocus
+                            className="w-full bg-transparent text-sm text-[#14231b] placeholder:text-[#7a857e] focus:outline-none"
+                        />
+                        {query && (
+                            <button
+                                type="button"
+                                aria-label="Hapus pencarian genre"
+                                onClick={() => setQuery('')}
+                                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-[#55645b] hover:bg-[#e3ede6]"
+                            >
+                                <X size={13} aria-hidden="true" />
+                            </button>
+                        )}
+                    </div>
+
+                    <ul role="listbox" aria-multiselectable="true" className="digilib-scroll m-0 grid max-h-56 list-none grid-cols-1 gap-1 overflow-y-auto p-2 sm:grid-cols-2">
+                        {filtered.length === 0 ? (
+                            <li className="col-span-full px-3 py-4 text-center text-xs text-[#55645b]">Genre tidak ditemukan.</li>
+                        ) : (
+                            filtered.map((genre) => {
+                                const isSelected = selectedIds.includes(genre.id);
+                                return (
+                                    <li key={genre.id} role="option" aria-selected={isSelected}>
+                                        <button
+                                            type="button"
+                                            onClick={() => onToggle(genre.id)}
+                                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
+                                                isSelected
+                                                    ? 'bg-[#e3ede6] font-bold text-[#1f5a3d]'
+                                                    : 'font-medium text-[#3d4b43] hover:bg-[#f6f4ee]'
+                                            }`}
+                                        >
+                                            <span className="truncate">{genre.name}</span>
+                                            <span
+                                                className={`inline-flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                                                    isSelected
+                                                        ? 'border-[#1f5a3d] bg-[#1f5a3d] text-white'
+                                                        : 'border-[#cfcbbd] bg-white'
+                                                }`}
+                                            >
+                                                {isSelected && <Check size={13} strokeWidth={2.5} aria-hidden="true" />}
+                                            </span>
+                                        </button>
+                                    </li>
+                                );
+                            })
+                        )}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
 };
 
 const DataBuku = () => {
@@ -32,18 +156,24 @@ const DataBuku = () => {
     const close = () => { if (!busy) { setModal(null); setError(''); setCoverFile(null); } };
     const openForm = book => {
         setSelected(book || null);
-        setForm(book ? { bookCode: book.bookCode, title: book.title, author: book.author, publisher: book.publisher || '', synopsis: book.synopsis || '', stock: book.stock, genreIds: book.genres?.map(genre => genre.id) || [] } : { ...emptyForm, genreIds: [] });
+        setForm(book ? { bookCode: book.bookCode, barCode: book.barCode || '', title: book.title, author: book.author, publisher: book.publisher || '', synopsis: book.synopsis || '', stock: book.stock, genreIds: book.genres?.map(genre => genre.id) || [] } : { ...emptyForm, genreIds: [] });
         setCoverFile(null); setError(''); setModal(book ? 'edit' : 'add');
     };
     const open = (mode, book) => { setSelected(book); setError(''); setModal(mode); };
     const change = ({ target }) => setForm(current => ({ ...current, [target.name]: target.value }));
+    const toggleGenre = (id) => setForm(current => ({
+        ...current,
+        genreIds: current.genreIds.includes(id)
+            ? current.genreIds.filter(value => value !== id)
+            : [...current.genreIds, id],
+    }));
 
     const submit = async event => {
         event.preventDefault();
         if (busy) return;
         setBusy(true); setError('');
         const payload = new FormData();
-        ['bookCode', 'title', 'author', 'publisher', 'synopsis'].forEach(key => payload.append(key, form[key]));
+        ['bookCode', 'barCode', 'title', 'author', 'publisher', 'synopsis'].forEach(key => payload.append(key, form[key]));
         payload.append('stock', Number(form.stock));
         payload.append('genreIds', JSON.stringify(form.genreIds));
         if (coverFile) payload.append('coverImage', coverFile);
@@ -87,21 +217,86 @@ const DataBuku = () => {
                 <form onSubmit={submit} className="flex flex-col gap-3.5">
                     <FormError message={error} />
                     <AdminField label="Genre" htmlFor="book-genres">
-                        <select id="book-genres" value="" disabled={busy || genresLoading || Boolean(genresError)} onChange={event => { const id = Number(event.target.value); if (id && !form.genreIds.includes(id)) setForm(current => ({ ...current, genreIds: [...current.genreIds, id] })); }} className={inputClass}><option value="">{genresLoading ? 'Memuat genre...' : '+ Tambah genre'}</option>{genres.filter(genre => !form.genreIds.includes(genre.id)).map(genre => <option key={genre.id} value={genre.id}>{genre.name}</option>)}</select>
+                        <GenrePicker
+                            genres={genres}
+                            selectedIds={form.genreIds}
+                            onToggle={toggleGenre}
+                            disabled={busy || genresLoading || Boolean(genresError)}
+                            loading={genresLoading}
+                        />
                         {genresError && <div role="alert" className="text-sm text-[#8a1f11]">{genresError} <button type="button" onClick={refreshGenres} className="cursor-pointer font-bold underline">Coba lagi</button></div>}
-                        <div className="flex flex-wrap gap-2">{form.genreIds.map(id => <span key={id} className="inline-flex items-center gap-2 rounded-full bg-[#1f5a3d] py-1.5 pr-2 pl-3.5 text-xs font-bold text-white">{genres.find(genre => genre.id === id)?.name || `Genre ${id}`}<button type="button" aria-label={`Hapus genre ${genres.find(genre => genre.id === id)?.name || id}`} disabled={busy} onClick={() => setForm(current => ({ ...current, genreIds: current.genreIds.filter(value => value !== id) }))} className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-white/20 hover:bg-white/35"><X size={14} aria-hidden="true" /></button></span>)}</div>
+                        {form.genreIds.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-2">
+                                {form.genreIds.map(id => (
+                                    <span key={id} className="inline-flex items-center gap-2 rounded-full bg-[#1f5a3d] py-1.5 pr-2 pl-3.5 text-xs font-bold text-white">
+                                        {genres.find(genre => genre.id === id)?.name || `Genre ${id}`}
+                                        <button type="button" aria-label={`Hapus genre ${genres.find(genre => genre.id === id)?.name || id}`} disabled={busy} onClick={() => toggleGenre(id)} className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full bg-white/20 hover:bg-white/35">
+                                            <X size={13} aria-hidden="true" />
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                     </AdminField>
-                    <div className="grid gap-3.5 sm:grid-cols-2"><AdminField label="Kode buku" htmlFor="book-code"><input id="book-code" name="bookCode" required value={form.bookCode} onChange={change} disabled={busy || isEdit} placeholder="Misal: AA-001" className={inputClass} /></AdminField><AdminField label="Stok" htmlFor="book-stock"><input id="book-stock" name="stock" type="number" min="1" step="1" required value={form.stock} onChange={change} disabled={busy} className={inputClass} /></AdminField></div>
+                    <div className="grid gap-3.5 sm:grid-cols-3"><AdminField label="Kode buku" htmlFor="book-code"><input id="book-code" name="bookCode" required value={form.bookCode} onChange={change} disabled={busy || isEdit} placeholder="Misal: AA-001" className={inputClass} /></AdminField><AdminField label="Barcode / ISBN" htmlFor="book-barcode"><input id="book-barcode" name="barCode" value={form.barCode} onChange={change} disabled={busy} placeholder={isEdit ? 'Misal: 2000000000015' : 'Otomatis jika dikosongkan'} className={inputClass} /></AdminField><AdminField label="Stok" htmlFor="book-stock"><input id="book-stock" name="stock" type="number" min="1" step="1" required value={form.stock} onChange={change} disabled={busy} className={inputClass} /></AdminField></div>
                     <AdminField label="Judul buku" htmlFor="book-title"><input id="book-title" name="title" required value={form.title} onChange={change} disabled={busy} placeholder="Misal: Laskar Pelangi" className={inputClass} /></AdminField>
                     <div className="grid gap-3.5 sm:grid-cols-2"><AdminField label="Penulis" htmlFor="book-author"><input id="book-author" name="author" required value={form.author} onChange={change} disabled={busy} placeholder="Misal: Andrea Hirata" className={inputClass} /></AdminField><AdminField label="Penerbit" htmlFor="book-publisher"><input id="book-publisher" name="publisher" value={form.publisher} onChange={change} disabled={busy} placeholder="Misal: Bentang Pustaka" className={inputClass} /></AdminField></div>
                     <AdminField label="Cover buku" htmlFor="book-cover"><div className="flex flex-wrap items-center gap-4 rounded-[14px] border-[1.5px] border-dashed border-[#9db8a8] bg-[#f4f8f5] px-4 py-3.5"><span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e3ede6] text-[#1f5a3d]"><Upload size={22} aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="text-sm font-bold wrap-anywhere">{coverFile?.name || (isEdit && selected.coverImage ? 'Ganti gambar cover' : 'Unggah gambar cover')}</p><p className="text-xs text-[#55645b]">JPG, PNG, atau WebP{isEdit && ' · Kosongkan untuk mempertahankan cover'}</p></div><input ref={fileInput} id="book-cover" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event => setCoverFile(event.target.files?.[0] || null)} className="sr-only" tabIndex={-1} /><AdminButton compact onClick={() => fileInput.current.click()} disabled={busy}>Pilih file</AdminButton></div></AdminField>
-                    <AdminField label="Sinopsis" htmlFor="book-synopsis"><textarea id="book-synopsis" name="synopsis" rows={3} value={form.synopsis} onChange={change} disabled={busy} placeholder="Tuliskan ringkasan cerita atau deskripsi singkat mengenai buku ini" className={`${inputClass} h-auto resize-y py-3`} /></AdminField>
+                    <AdminField label="Sinopsis" htmlFor="book-synopsis"><textarea id="book-synopsis" name="synopsis" rows={3} value={form.synopsis} onChange={change} disabled={busy} placeholder="Tuliskan ringkasan cerita atau deskripsi singkat mengenai buku ini" className={`${inputClass} digilib-scroll h-auto resize-y py-3`} /></AdminField>
                     <div className="mt-1 flex justify-end gap-3"><AdminButton variant="secondary" onClick={close} disabled={busy}>Batal</AdminButton><AdminButton type="submit" disabled={busy || genresLoading || Boolean(genresError)}>{busy ? 'Menyimpan...' : 'Simpan buku'}</AdminButton></div>
                 </form>
             </AdminModal>}
 
             {modal === 'detail' && selected && <AdminModal title={selected.title} onClose={close} size="detail" bare>
-                <div className="flex flex-col md:flex-row"><div className="flex justify-center bg-[#e3ede6] p-8 md:w-2/5"><BookCover key={selected.id} book={selected} /></div><div className="relative flex min-w-0 flex-1 flex-col gap-5 p-6 sm:p-10"><ModalClose onClick={close} className="absolute top-3 right-3" /><div className="flex flex-col gap-2 pr-8"><p className="text-xs font-bold tracking-[0.12em] text-[#55645b]">{selected.bookCode}</p><h3 className="font-display text-[44px] leading-[1.02] font-normal wrap-anywhere">{selected.title}</h3><p className="text-[15px] text-[#3d4b43]">Penulis: <strong className="text-[#1f5a3d]">{selected.author}</strong></p></div><div className="flex flex-wrap gap-2">{selected.genres?.map(genre => <span key={genre.id} className="rounded-full bg-[#e3ede6] px-3.5 py-1 text-xs font-bold text-[#1f5a3d]">{genre.name}</span>)}</div><div className="flex items-center justify-between gap-4 rounded-[18px] border border-[#e4e1d6] bg-[#fbfaf6] px-5 py-4.5"><div><p className="text-xs font-semibold text-[#55645b]">Penerbit</p><strong className="text-[15px]">{selected.publisher || '-'}</strong></div><div className="text-right"><p className="text-xs font-semibold text-[#55645b]">Sisa stok</p><p className="font-display text-[32px] leading-none text-[#1f5a3d]">{selected.stock}</p></div></div><div><h4 className="mb-2 text-[15px] font-extrabold">Sinopsis</h4><p className="text-sm leading-[1.7] whitespace-pre-line text-[#3d4b43]">{selected.synopsis || 'Tidak ada sinopsis.'}</p></div><div className="mt-1 flex flex-wrap gap-3"><AdminButton onClick={() => openForm(selected)}>Edit buku</AdminButton><AdminButton variant="secondary" onClick={close}>Tutup</AdminButton></div></div></div>
+                <div className="flex flex-col md:h-[min(640px,84svh)] md:flex-row">
+                    <div className="flex shrink-0 flex-col items-center justify-between gap-5 bg-[#e3ede6] p-7 md:w-84">
+                        <div className="flex flex-1 items-center justify-center">
+                            <BookCover key={selected.id} book={selected} />
+                        </div>
+                        <BarcodeImage
+                            value={selected.barCode || selected.bookCode}
+                            label={`Barcode ${selected.title}`}
+                            filename={`barcode-${selected.bookCode}`}
+                        />
+                    </div>
+                    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-6 sm:p-9">
+                        <ModalClose onClick={close} className="absolute top-3 right-3" />
+                        <div className="flex shrink-0 flex-col gap-1.5 pr-10">
+                            <p className="text-xs font-bold tracking-[0.12em] text-[#55645b]">
+                                {selected.bookCode}{selected.barCode ? ` · Barcode: ${selected.barCode}` : ''}
+                            </p>
+                            <h3 className="font-display text-[40px] leading-[1.04] font-normal wrap-anywhere">{selected.title}</h3>
+                            <p className="text-[15px] text-[#3d4b43]">Penulis: <strong className="text-[#1f5a3d]">{selected.author}</strong></p>
+                        </div>
+                        {selected.genres?.length > 0 && (
+                            <div className="flex shrink-0 flex-wrap gap-2">
+                                {selected.genres.map(genre => (
+                                    <span key={genre.id} className="rounded-full bg-[#e3ede6] px-3.5 py-1 text-xs font-bold text-[#1f5a3d]">{genre.name}</span>
+                                ))}
+                            </div>
+                        )}
+                        <div className="flex shrink-0 items-center justify-between gap-4 rounded-[18px] border border-[#e4e1d6] bg-[#fbfaf6] px-5 py-4">
+                            <div>
+                                <p className="text-xs font-semibold text-[#55645b]">Penerbit</p>
+                                <strong className="text-[15px]">{selected.publisher || '-'}</strong>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-xs font-semibold text-[#55645b]">Sisa stok</p>
+                                <p className="font-display text-[32px] leading-none text-[#1f5a3d]">{selected.stock}</p>
+                            </div>
+                        </div>
+                        <div className="flex min-h-0 flex-1 flex-col">
+                            <h4 className="mb-2 shrink-0 text-[15px] font-extrabold">Sinopsis</h4>
+                            <div className="digilib-scroll max-h-56 flex-1 overflow-y-auto rounded-2xl border border-[#ece9df] bg-[#fbfaf6]/65 px-4 py-3.5 md:max-h-none">
+                                <p className="text-sm leading-[1.75] whitespace-pre-line text-[#3d4b43]">{selected.synopsis || 'Tidak ada sinopsis.'}</p>
+                            </div>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-3 pt-1">
+                            <AdminButton onClick={() => openForm(selected)}>Edit buku</AdminButton>
+                            <AdminButton variant="secondary" onClick={close}>Tutup</AdminButton>
+                        </div>
+                    </div>
+                </div>
             </AdminModal>}
             {modal === 'delete' && selected && <ConfirmModal name={selected.title} onClose={close} onConfirm={remove} busy={busy} error={error} />}
         </div>

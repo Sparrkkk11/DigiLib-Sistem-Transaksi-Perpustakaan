@@ -24,7 +24,7 @@ const LoginLayout = ({ children, imageSrc, type = "user", backTo = "/", backLabe
                         <p className="m-0 font-display text-[40px] leading-[1.08] text-balance">
                             {imageQuote ?? (isAdmin ? "Kelola koleksi, anggota, dan peminjaman dalam satu tempat." : "Setiap halaman adalah langkah kecil menuju masa depan.")}
                         </p>
-                        {!isAdmin && <span className="text-sm font-semibold text-white/85">Perpustakaan digital SMKN 2 Purwakarta</span>}
+                        {!isAdmin && <span className="text-sm font-semibold text-white/85">Perpustakaan digital terbuka DigiLib</span>}
                     </div>
                 </div>
             </aside>

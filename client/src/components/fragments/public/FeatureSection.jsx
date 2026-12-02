@@ -5,13 +5,13 @@ import Literasi from "../../../assets/literasi-sekolah.jpg";
 const benefits = [
     {
         title: "Penunjang prestasi",
-        description: "Buku adalah kunci nilai bagus. Membantu mengerjakan tugas, laporan PKL, dan ujian.",
+        description: "Buku adalah kunci pemahaman mendalam. Membantu riset, tugas, dan pengembangan pengetahuan.",
         icon: Award,
         iconClasses: "bg-[#e3ede6] text-[#1f5a3d]",
     },
     {
         title: "Jendela dunia",
-        description: "Membuka wawasan di luar tembok sekolah, mengikuti perkembangan teknologi dan dunia luar.",
+        description: "Membuka wawasan lebih luas, mengikuti perkembangan ilmu pengetahuan, teknologi, dan dunia luar.",
         icon: Globe,
         iconClasses: "bg-[#f8ebc8] text-[#7a5200]",
     },
@@ -34,8 +34,8 @@ const FeatureSection = () => {
                 <img src={LibraryShelf} alt="Pengunjung memilih buku di rak perpustakaan" loading="lazy" decoding="async" className="block aspect-4/3 w-full rounded-[28px] object-cover" />
                 <div className="flex flex-col gap-5">
                     <span className={eyebrowClasses}>01 / KOLEKSI</span>
-                    <h2 id="koleksi-heading" className={headingClasses}>Jantung referensi akademik</h2>
-                    <p className={descriptionClasses}>Pusat sumber belajar utama dengan ribuan koleksi buku pelajaran, modul produktif, dan referensi umum untuk mendukung pencapaian kompetensi siswa di setiap jurusan.</p>
+                    <h2 id="koleksi-heading" className={headingClasses}>Jantung referensi pengetahuan</h2>
+                    <p className={descriptionClasses}>Pusat sumber belajar utama dengan beragam koleksi buku pengetahuan, literatur, dan referensi umum untuk mendukung pengembangan wawasan setiap pembaca.</p>
                 </div>
             </section>
 
@@ -44,7 +44,7 @@ const FeatureSection = () => {
                 <div className="flex flex-col gap-5 lg:order-1">
                     <span className={eyebrowClasses}>02 / BUDAYA BACA</span>
                     <h2 id="budaya-baca-heading" className={headingClasses}>Inkubator literasi dan karakter</h2>
-                    <p className={descriptionClasses}>Membangun ekosistem literasi yang nyaman dan inklusif, menumbuhkan minat baca serta membentuk siswa yang kritis, kreatif, dan berwawasan global.</p>
+                    <p className={descriptionClasses}>Membangun ekosistem literasi yang nyaman dan inklusif, menumbuhkan minat baca serta membentuk pembaca yang kritis, kreatif, dan berwawasan global.</p>
                 </div>
             </section>
 

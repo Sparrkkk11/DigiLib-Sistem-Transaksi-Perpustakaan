@@ -18,6 +18,7 @@ import BookDetail from "../pages/user/Dashboard/BookDetail";
 import Request from "../pages/admin/request/Request";
 import DataTransaksi from "../pages/admin/transactions/DataTransaksi";
 import UserTransaksi from "../pages/user/Dashboard/UserTransaksi";
+import FastTransaction from "../pages/user/Dashboard/FastTransaction";
 import RegisterUser from "../pages/auth/RegisterUser";
 import Waiting from "../pages/auth/Waiting";
 import ForgotPassword from "../pages/auth/ForgotPassword";
@@ -37,9 +38,9 @@ const AppRoutes = () => {
             <Route path="/login-user" element={<LoginUser />} />
             <Route path="/login-admin" element={<LoginAdmin />} />
             <Route path="/register-user" element={<RegisterUser />} />
-            <Route path="/waiting-approval/:identifier" element={<Waiting type="approval" />} />
+            <Route path="/waiting-approval/:email" element={<Waiting type="approval" />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/waiting-reset/:identifier" element={<Waiting type="reset" />} />
+            <Route path="/waiting-reset/:email" element={<Waiting type="reset" />} />
 
             <Route path="/admin" element={<ProtectedRoute roleRequired="ADMIN"><AdminLayout /></ProtectedRoute>}>
                 <Route path="dashboard" element={<AdminDashboard />} /> 
@@ -54,6 +55,7 @@ const AppRoutes = () => {
                 <Route path="genre" element={<Genre />} />
                 <Route path="favorit" element={<Favorit />} />
                 <Route path="transaksi" element={<UserTransaksi />} />
+                <Route path="fast-transaction" element={<FastTransaction />} />
             </Route>
             <Route path="/user" element={<ProtectedRoute roleRequired="MEMBER"><UserLayout /></ProtectedRoute>}>
                 <Route path="book/:id" element={<BookDetail />} />

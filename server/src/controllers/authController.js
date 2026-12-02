@@ -1,77 +1,69 @@
-import { prisma } from  "../config/db.js";
+import { prisma } from "../config/db.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
-const SECRET_KEY = process.env.JWT_SECRET || "kunci_rahasia_digilab_2026";
+const SECRET_KEY = process.env.JWT_SECRET || "kunci_rahasia_digilib_2026";
 
 export const register = async (req, res) => {
-try {
-    const { name, identifier, email, password, role } = req.body;
+    try {
+        const { name, email, password, role } = req.body;
+        const normalizedEmail = email?.trim().toLowerCase();
 
-    // Validasi field wajib
-    if (!name || !identifier || !email || !password) {
-    return res.status(400).json({ message: "Semua field (name, identifier, email, password) wajib diisi!" });
+        // Validasi field wajib
+        if (!name?.trim() || !normalizedEmail || !password) {
+            return res.status(400).json({ message: "Semua field (nama, email, password) wajib diisi!" });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({ message: "Password minimal harus 8 karakter!" });
+        }
+
+        // Cek email
+        const existingEmail = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+        if (existingEmail) {
+            return res.status(400).json({ message: "Email sudah terdaftar!" });
+        }
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Masukkan ke database
+        const user = await prisma.user.create({
+            data: {
+                name: name.trim(),
+                email: normalizedEmail,
+                password: hashedPassword,
+                role: role || "MEMBER",
+                isApproved: false,
+            },
+        });
+
+        // Notifikasi real-time pendaftaran baru
+        const io = req.app.get("io");
+        io.emit("new_request", {
+            type: "register",
+            message: `Pendaftaran baru: ${user.name}`,
+        });
+
+        res.status(201).json({ message: "Registrasi berhasil!", user });
+    } catch (error) {
+        if (error.code === "P2002") {
+            return res.status(400).json({ message: "Email sudah terdaftar!" });
+        }
+        res.status(500).json({ message: "Terjadi kesalahan server", error: error.message });
     }
-
-    if (!password || password.length < 8) {
-        return res.status(400).json({ message: "Password minimal harus 8 karakter!" });
-    }
-
-    // Cek email
-    const existingEmail = await prisma.user.findUnique({ where: { email } });
-    if (existingEmail) {
-    return res.status(400).json({ message: "Email sudah terdaftar!" });
-    }
-
-    // Cek Identifier
-    const existingIdentifier = await prisma.user.findUnique({ where: { identifier } });
-    if (existingIdentifier) {
-    return res.status(400).json({ message: "NIS/NISN/NIP sudah terdaftar!" });
-    }
-
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Masukkan ke database
-    const user = await prisma.user.create({
-    data: {
-        name,
-        identifier,
-        email,
-        password: hashedPassword,
-        role: role || "MEMBER",
-        isApproved: false 
-    },
-    });
-
-    // Notifikasi real-time pendaftaran baru
-    const io = req.app.get("io");
-    io.emit("new_request", { 
-        type: 'register', 
-        message: `Pendaftaran baru: ${user.name}` 
-    });
-
-    res.status(201).json({ message: "Registrasi berhasil!", user });
-} catch (error) {
-    // Handle Prisma unique constraint error
-    if (error.code === "P2002") {
-    const field = error.meta?.target?.includes("email") ? "Email" : "Identifier (NIS/NIP)";
-    return res.status(400).json({ message: `${field} sudah terdaftar!` });
-    }
-    res.status(500).json({ message: "Terjadi kesalahan server", error: error.message });
-}
 };
 
 export const checkRegistrationStatus = async (req, res) => {
     try {
-        const { identifier } = req.params;
+        const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
         const user = await prisma.user.findUnique({
-            where: { identifier },
-            select: { isApproved: true }
+            where: { email },
+            select: { isApproved: true },
         });
 
         if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
-        
+
         res.status(200).json({ approved: user.isApproved });
     } catch (error) {
         res.status(500).json({ message: "Error", error: error.message });
@@ -79,70 +71,73 @@ export const checkRegistrationStatus = async (req, res) => {
 };
 
 export const login = async (req, res) => {
-try {
-    const { email, loginId, password } = req.body;
+    try {
+        const { email, loginId, password } = req.body;
+        const userEmail = (email || loginId || "").trim().toLowerCase();
 
-    const userInput = loginId || email;
+        // Cari user berdasarkan email
+        const user = await prisma.user.findUnique({
+            where: { email: userEmail },
+        });
 
-    // Cari user berdasarkan email atau identifier
-    const user = await prisma.user.findFirst({ 
-        where: { 
-            OR: [
-                { email: userInput },
-                { identifier: userInput }
-            ]
-        } 
-    });
+        if (!user) {
+            return res.status(404).json({ message: "Pengguna tidak ditemukan! Periksa kembali email Anda." });
+        }
 
-    if (!user) {
-        return res.status(404).json({ message: "Pengguna tidak ditemukan! Periksa kembali Email/NIS/NISN/NIP Anda." });
+        // Cek password
+        const isPasswordValid = await bcrypt.compare(password, user.password);
+        if (!isPasswordValid) {
+            return res.status(401).json({ message: "Password salah!" });
+        }
+
+        // Cek persetujuan Admin
+        if (user.role === "MEMBER" && !user.isApproved) {
+            return res.status(403).json({ message: "Akun Anda belum di-ACC oleh Admin. Harap tunggu." });
+        }
+
+        // Bikin Token (JWT)
+        const token = jwt.sign(
+            { id: user.id, role: user.role },
+            SECRET_KEY,
+            { expiresIn: "1d" }
+        );
+
+        res.json({
+            message: "Login berhasil!",
+            token,
+            user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        });
+    } catch (error) {
+        res.status(500).json({ message: "Terjadi kesalahan server", error: error.message });
     }
-
-    // Cek password
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-    return res.status(401).json({ message: "Password salah!" });
-    }
-
-    // Cek persetujuan Admin
-    if (user.role === 'MEMBER' && !user.isApproved) {
-        return res.status(403).json({ message: "Akun Anda belum di-ACC oleh Admin. Harap tunggu." });
-    }
-
-    // Bikin Token (JWT)
-    const token = jwt.sign(
-    { id: user.id, role: user.role }, // Data yang disimpan dalam token
-    SECRET_KEY,
-    { expiresIn: "1d" } // Token kadaluwarsa dalam 1 hari
-    );
-
-    res.json({ message: "Login berhasil!", token, user: { id: user.id, name: user.name, role: user.role } });
-} catch (error) {
-    res.status(500).json({ message: "Terjadi kesalahan server", error: error.message });
-}
 };
 
 export const forgotPassword = async (req, res) => {
     try {
-        const { identifier, newPassword } = req.body;
+        const { email, newPassword } = req.body;
+        const normalizedEmail = email?.trim().toLowerCase();
 
-        const user = await prisma.user.findUnique({ where: { identifier } });
-        if (!user) return res.status(404).json({ message: "User tidak ditemukan!" });
+        if (!normalizedEmail || !newPassword) {
+            return res.status(400).json({ message: "Email dan password baru wajib diisi!" });
+        }
+
+        const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+        if (!user) return res.status(404).json({ message: "User dengan email tersebut tidak ditemukan!" });
 
         const hashedPassword = await bcrypt.hash(newPassword, 10);
 
         await prisma.user.update({
-            where: { identifier },
+            where: { email: normalizedEmail },
             data: {
                 isResetPending: true,
-                pendingNewPassword: hashedPassword
-            }
+                pendingNewPassword: hashedPassword,
+            },
         });
 
         const io = req.app.get("io");
         io.emit("new_request", {
-            type: 'password',
-            message: `Permintaan ganti password: ${identifier}`
+            type: "password",
+            message: `Permintaan ganti password: ${normalizedEmail}`,
         });
 
         res.status(200).json({ message: "Permintaan reset password terkirim!" });
@@ -153,14 +148,14 @@ export const forgotPassword = async (req, res) => {
 
 export const checkResetStatus = async (req, res) => {
     try {
-        const { identifier } = req.params;
+        const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
         const user = await prisma.user.findUnique({
-            where: { identifier },
-            select: { isResetPending: true }
+            where: { email },
+            select: { isResetPending: true },
         });
-        
+
         if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
-        
+
         res.status(200).json({ approved: !user.isResetPending });
     } catch (error) {
         res.status(500).json({ message: "Error", error: error.message });
@@ -184,22 +179,19 @@ export const loginQR = async (req, res) => {
             return res.status(403).json({ message: "Akun kamu belum disetujui oleh Admin." });
         }
 
-        // Jika valid, buatkan Token JWT (Logikanya sama persis dengan login biasa)
         const token = jwt.sign(
-            { id: user.id, role: user.role, identifier: user.identifier }, 
-            process.env.JWT_SECRET || "rahasia_digilab", 
-            { expiresIn: '1d' }
+            { id: user.id, role: user.role },
+            SECRET_KEY,
+            { expiresIn: "1d" }
         );
 
-        // Hapus field sensitif sebelum dikirim ke frontend
-        const { password, qrSecret: secret, pendingNewPassword, ...safeUser } = user;
+        const { password: _password, qrSecret: _secret, pendingNewPassword: _pending, ...safeUser } = user;
 
-        res.status(200).json({ 
-            message: "Login dengan QR Code berhasil!", 
-            token, 
-            user: safeUser 
+        res.status(200).json({
+            message: "Login dengan QR Code berhasil!",
+            token,
+            user: safeUser,
         });
-
     } catch (error) {
         res.status(500).json({ message: "Terjadi kesalahan server", error: error.message });
     }

@@ -1,4 +1,5 @@
 import { prisma } from "../config/db.js";
+import { generateUniqueBookBarcode } from "../utils/barcode.js";
 
 // Ambil semua data buku
 export const getAllBooks = async (req, res) => {
@@ -30,10 +31,19 @@ export const getBookById = async (req, res) => {
 // Tambah buku baru (Khusus Admin)
 export const createBook = async (req, res) => {
     try {
-        const { bookCode, title, author, publisher, synopsis, stock, genreIds } = req.body;
+        const { bookCode, barCode, title, author, publisher, synopsis, stock, genreIds } = req.body;
+        let normalizedBarCode = barCode?.trim() || null;
 
         const existingBook = await prisma.book.findUnique({ where: { bookCode } });
         if (existingBook) return res.status(400).json({ message: "Kode Buku sudah terdaftar!" });
+
+        if (normalizedBarCode) {
+            const existingBarcode = await prisma.book.findUnique({ where: { barCode: normalizedBarCode } });
+            if (existingBarcode) return res.status(400).json({ message: "Barcode buku sudah terdaftar!" });
+        } else {
+            // Generate barcode EAN-13 unik secara otomatis jika admin tidak mengisi barcode
+            normalizedBarCode = await generateUniqueBookBarcode(prisma);
+        }
 
         const coverImageName = req.file ? req.file.filename : null;
 
@@ -44,7 +54,12 @@ export const createBook = async (req, res) => {
 
         const newBook = await prisma.book.create({
             data: {
-                bookCode, title, author, publisher, synopsis, 
+                bookCode,
+                barCode: normalizedBarCode,
+                title,
+                author,
+                publisher,
+                synopsis,
                 stock: Number(stock) || 1,
                 coverImage: coverImageName,
                 genres: {
@@ -63,8 +78,19 @@ export const createBook = async (req, res) => {
 export const updateBook = async (req, res) => {
     try {
         const { id } = req.params;
-        const { bookCode, title, author, publisher, synopsis, stock, genreIds } = req.body;
+        const { bookCode, barCode, title, author, publisher, synopsis, stock, genreIds } = req.body;
+        const normalizedBarCode = barCode !== undefined ? (barCode?.trim() || null) : undefined;
         const coverImageName = req.file ? req.file.filename : undefined;
+
+        if (normalizedBarCode) {
+            const existingBarcode = await prisma.book.findFirst({
+                where: {
+                    barCode: normalizedBarCode,
+                    NOT: { id: Number(id) }
+                }
+            });
+            if (existingBarcode) return res.status(400).json({ message: "Barcode buku sudah digunakan buku lain!" });
+        }
 
         let parsedGenreIds = [];
         if (genreIds) {
@@ -79,6 +105,7 @@ export const updateBook = async (req, res) => {
             }
         };
 
+        if (normalizedBarCode !== undefined) dataUpdate.barCode = normalizedBarCode;
         if (coverImageName) dataUpdate.coverImage = coverImageName;
 
         const updatedBook = await prisma.book.update({
@@ -115,6 +142,83 @@ export const toggleRecommend = async (req, res) => {
         res.status(500).json({ message: "Gagal mengubah status rekomendasi", error: error.message });
     }
 };
+
+export const scanBook = async (req, res) => {
+  try {
+    const code = decodeURIComponent(req.params.code || "").trim();
+    const userId = req.user.id;
+
+    if (!code) {
+      return res.status(400).json({ message: "Kode barcode atau kode buku tidak boleh kosong" });
+    }
+
+    // 1. Cari buku berdasarkan barCode atau bookCode
+    const book = await prisma.book.findFirst({
+      where: {
+        OR: [{ barCode: code }, { bookCode: code }],
+      },
+      include: { genres: true },
+    });
+
+    if (!book) {
+      return res.status(404).json({ message: "Buku dengan barcode atau kode tersebut tidak ditemukan" });
+    }
+
+    // 2. Cek apakah user memiliki transaksi aktif untuk buku ini
+    const activeTransaction = await prisma.transaction.findFirst({
+      where: {
+        userId,
+        bookId: book.id,
+        status: { in: ["BORROWED", "PENDING_BORROW", "PENDING_RETURN"] },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (activeTransaction?.status === "BORROWED") {
+      return res.status(200).json({
+        action: "RETURN",
+        message: "Buku sedang Anda pinjam, siap dikembalikan",
+        book,
+        transactionId: activeTransaction.id,
+        transaction: { ...activeTransaction, book },
+      });
+    }
+
+    if (activeTransaction?.status === "PENDING_BORROW") {
+      return res.status(200).json({
+        action: "PENDING_BORROW",
+        message: "Pengajuan peminjaman buku ini masih menunggu persetujuan Admin",
+        book,
+        transactionId: activeTransaction.id,
+        transaction: { ...activeTransaction, book },
+      });
+    }
+
+    if (activeTransaction?.status === "PENDING_RETURN") {
+      return res.status(200).json({
+        action: "PENDING_RETURN",
+        message: "Pengajuan pengembalian buku ini masih menunggu konfirmasi Admin",
+        book,
+        transactionId: activeTransaction.id,
+        transaction: { ...activeTransaction, book },
+      });
+    }
+
+    // 3. Jika tidak sedang dipinjam, cek stok untuk peminjaman
+    if (book.stock <= 0) {
+      return res.status(400).json({ message: "Stok buku sedang habis", book });
+    }
+
+    return res.status(200).json({
+      action: "BORROW",
+      message: "Buku tersedia untuk dipinjam",
+      book,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Gagal memproses scan buku", error: error.message });
+  }
+};
+
 
 // Hapus buku (Khusus Admin)
 export const deleteBook = async (req, res) => {

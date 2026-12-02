@@ -13,7 +13,7 @@ const ForgotPassword = () => {
                 <Link to="/login-user" className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-bold text-[#3d4b43] transition-colors hover:text-[#1f5a3d] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]">
                     <ArrowLeft size={18} aria-hidden="true" />Kembali ke halaman masuk
                 </Link>
-                <img src={LogoHijau} alt="DigiLib SMEKDA" className="h-10 w-auto" />
+                <img src={LogoHijau} alt="DigiLib" className="h-10 w-auto" />
             </header>
             <main className="flex flex-1 items-center justify-center px-6 pt-4 pb-8 [@media(min-height:800px)]:pb-16">
                 <FormForgot />

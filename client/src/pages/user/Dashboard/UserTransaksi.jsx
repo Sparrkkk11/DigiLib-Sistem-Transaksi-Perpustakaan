@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ScanBarcode } from 'lucide-react';
 import useDocumentTitle from '../../../hooks/useDocumentTitle';
 import useMemberResource from '../../../hooks/useMemberResource';
 import { useSocket } from '../../../context/SocketContext';
@@ -28,7 +30,7 @@ const UserTransaksi = () => {
         socket.on('transaction_update', refresh);
         return () => socket.off('transaction_update', refresh);
     }, [socket, refresh]);
-    return <div className={memberPageClass}><MemberPageHeader title={<>Transaksi <em className="text-[#1f5a3d]">saya</em></>} description="Pantau status peminjaman dan tenggat pengembalian bukumu." /><PanelTable label="Daftar transaksi peminjaman" headers={['Info buku', 'Tanggal ACC pinjam', 'Tenggat kembali', 'Status', 'Aksi']}>
+    return <div className={memberPageClass}><MemberPageHeader title={<>Transaksi <em className="text-[#1f5a3d]">saya</em></>} description="Pantau status peminjaman dan tenggat pengembalian bukumu."><Link to="/user/dashboard/fast-transaction" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1f5a3d] px-5 text-sm font-bold text-white transition-colors hover:bg-[#14382a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f5a3d]"><ScanBarcode size={18} aria-hidden="true" />Transaksi Cepat</Link></MemberPageHeader><PanelTable label="Daftar transaksi peminjaman" headers={['Info buku', 'Tanggal ACC pinjam', 'Tenggat kembali', 'Status', 'Aksi']}>
         {resource.loading || resource.error || !transactions.length ? <TableMessage columns={5} loading={resource.loading} error={resource.error} onRetry={refresh} empty="Belum ada transaksi." /> : transactions.map(transaction => <tr key={transaction.id} className="hover:bg-[#fbfaf6]"><td className="px-6 py-4.5"><p className="text-[15px] font-bold">{transaction.book?.title || 'Buku dihapus'}</p><p className="mt-0.5 text-[13px] text-[#55645b]">Kode: {transaction.book?.bookCode || '-'}</p></td><td className="px-4 py-4.5 whitespace-nowrap text-[#3d4b43]">{formatDate(transaction.borrowDate)}</td><td className="px-4 py-4.5 font-bold whitespace-nowrap text-[#8a1f11]">{formatDate(transaction.dueDate)}</td><td className="px-4 py-4.5"><span className={`inline-block rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap ${statuses[transaction.status]?.color || 'bg-[#eceae0] text-[#3d4b43]'}`}>{statuses[transaction.status]?.label || transaction.status}</span></td><td className="px-6 py-4.5 text-right">{transaction.status === 'BORROWED' ? <PanelButton variant="blue" compact onClick={() => setSelected(transaction)}>Kembalikan</PanelButton> : <span aria-label="Tidak ada aksi" className="text-[#55645b]">-</span>}</td></tr>)}
     </PanelTable>{selected && <ReturnModal transaction={selected} onClose={() => setSelected(null)} onSuccess={refresh} />}</div>;
 };

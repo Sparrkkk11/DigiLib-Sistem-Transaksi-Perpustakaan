@@ -43,13 +43,13 @@ const AdminDashboard = () => {
                     <p>{error}</p><AdminButton variant="secondary" compact onClick={refresh}>Coba lagi</AdminButton>
                 </div>
             )}
-            <section aria-label="Statistik" aria-busy={loading} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <section aria-label="Statistik" aria-busy={loading} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {statCards.map(card => {
                     const Icon = card.icon;
                     return (
-                        <div key={card.key} className={`flex min-w-0 flex-col gap-5 rounded-3xl border p-6 ${card.featured ? 'border-[#14382a] bg-[#14382a] text-white' : 'border-[#e4e1d6] bg-white'}`}>
-                            <span className={`inline-flex size-11 items-center justify-center rounded-[14px] ${card.featured ? 'bg-[#f3d58b] text-[#14231b]' : 'bg-[#e3ede6] text-[#1f5a3d]'}`}><Icon size={22} aria-hidden="true" /></span>
-                            <div className="flex flex-col gap-1"><span className={`text-sm font-semibold ${card.featured ? 'text-[#cfe0d5]' : 'text-[#3d4b43]'}`}>{card.title}</span><strong className="font-display text-5xl leading-none font-normal">{loading || stats[card.key] == null ? '—' : Number(stats[card.key]).toLocaleString('id-ID')}</strong></div>
+                        <div key={card.key} className={`flex min-w-0 flex-col gap-3.5 rounded-2xl border p-4 sm:gap-5 sm:rounded-3xl sm:p-6 ${card.featured ? 'border-[#14382a] bg-[#14382a] text-white' : 'border-[#e4e1d6] bg-white'}`}>
+                            <span className={`inline-flex size-10 items-center justify-center rounded-xl sm:size-11 sm:rounded-[14px] ${card.featured ? 'bg-[#f3d58b] text-[#14231b]' : 'bg-[#e3ede6] text-[#1f5a3d]'}`}><Icon size={20} aria-hidden="true" /></span>
+                            <div className="flex flex-col gap-0.5 sm:gap-1"><span className={`text-xs font-semibold sm:text-sm ${card.featured ? 'text-[#cfe0d5]' : 'text-[#3d4b43]'}`}>{card.title}</span><strong className="font-display text-4xl leading-none font-normal sm:text-5xl">{loading || stats[card.key] == null ? '—' : Number(stats[card.key]).toLocaleString('id-ID')}</strong></div>
                         </div>
                     );
                 })}

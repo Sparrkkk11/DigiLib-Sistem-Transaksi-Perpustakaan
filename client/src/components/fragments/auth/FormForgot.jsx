@@ -12,7 +12,7 @@ const passwordFields = [
 
 const FormForgot = () => {
     const navigate = useNavigate();
-    const [formData, setFormData] = useState({ identifier: '', newPassword: '', confirmPassword: '' });
+    const [formData, setFormData] = useState({ email: '', newPassword: '', confirmPassword: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -32,16 +32,16 @@ const FormForgot = () => {
         setError('');
         setIsLoading(true);
         try {
-            const identifier = formData.identifier.trim();
+            const email = formData.email.trim().toLowerCase();
             const response = await apiFetch(`${API_BASE_URL}/auth/forgot-password`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ identifier, newPassword: formData.newPassword }),
+                body: JSON.stringify({ email, newPassword: formData.newPassword }),
             });
             if (response.ok) {
-                navigate(`/waiting-reset/${encodeURIComponent(identifier)}`);
+                navigate(`/waiting-reset/${encodeURIComponent(email)}`);
             } else {
-                setError('Gagal mengirim permintaan. Periksa kembali NIS / NIP Anda.');
+                setError('Gagal mengirim permintaan. Periksa kembali alamat email Anda.');
             }
         } catch (requestError) {
             setError(requestError.message || 'Permintaan belum berhasil. Silakan coba lagi.');
@@ -61,14 +61,14 @@ const FormForgot = () => {
                     {error ? (
                         <div id="forgot-feedback" role="alert" tabIndex={0} className="h-full overflow-y-auto rounded-[14px] bg-[#fbe9e7] px-4 py-3.5 text-sm leading-5 font-semibold wrap-break-word text-[#8a1f11]">{error}</div>
                     ) : (
-                        <p className="m-0 text-[15px] leading-6 text-[#3d4b43]">Masukkan NIS / NISN / NIP dan kata sandi baru yang Anda inginkan. Permintaan akan diperiksa oleh admin.</p>
+                        <p className="m-0 text-[15px] leading-6 text-[#3d4b43]">Masukkan email terdaftar dan kata sandi baru yang Anda inginkan. Permintaan akan diperiksa oleh admin.</p>
                     )}
                 </div>
             </div>
             <form onSubmit={handleSubmit} aria-busy={isLoading} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
-                    <label htmlFor="forgot-identifier" className="text-sm font-bold">NIS / NISN / NIP</label>
-                    <input id="forgot-identifier" name="identifier" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Masukkan nomor identitas" required disabled={isLoading} value={formData.identifier} onChange={handleChange} aria-describedby={error ? 'forgot-feedback' : undefined} className={inputClasses} />
+                    <label htmlFor="forgot-email" className="text-sm font-bold">Email</label>
+                    <input id="forgot-email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="nama@email.com" required disabled={isLoading} value={formData.email} onChange={handleChange} aria-describedby={error ? 'forgot-feedback' : undefined} className={inputClasses} />
                 </div>
                 {passwordFields.map(field => (
                     <div key={field.name} className="flex flex-col gap-1.5">
